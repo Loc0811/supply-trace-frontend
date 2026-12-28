@@ -24,7 +24,7 @@ const AUTH_BYPASS_PATHS = ['/auth/login', '/auth/register', '/auth/refresh'];
 // Attach Bearer access token on every request
 apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const token = getAccessToken();
-  if (token && !config.headers.Authorization) {
+  if (token && !AUTH_BYPASS_PATHS.includes(config.url ?? '') && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
