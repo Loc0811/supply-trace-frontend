@@ -1,0 +1,80 @@
+import type { UUID } from '@shared/types/common';
+import { apiClient } from './client';
+import { ApiError } from './problem';
+
+export interface PresignedUploadResponse {
+  fileId: UUID;
+  uploadUrl: string;
+  expiresAt: string;
+  headers: Record<string, string>;
+}
+
+export interface FileView {
+  id: UUID;
+  originalName: string;
+  contentType: string;
+  sizeBytes: number;
+  status: string;
+  verifiedAt: string | null;
+}
+
+export interface DownloadUrlResponse {
+  fileId: UUID;
+  downloadUrl: string;
+  expiresAt: string;
+}
+
+/**
+ * 3-step direct object storage upload matching StorageController:
+ * 1) POST /companies/{companyId}/files/presign-upload
+ * 2) PUT directly to MinIO/S3/R2 presigned URL (without Authorization header)
+ * 3) POST /companies/{companyId}/files/{fileId}/verify
+ */
+export async function uploadCompanyFile(companyId: UUID, file: File): Promise<FileView> {
+  const contentType = file.type || 'application/octet-stream';
+
+  const { data: presigned } = await apiClient.post<PresignedUploadResponse>(
+    `/companies/${companyId}/files/presign-upload`,
+    {
+      filename: file.name,
+      contentType,
+      sizeBytes: file.size,
+    },
+  );
+
+  const putHeaders: Record<string, string> = {
+    ...presigned.headers,
+  };
+  if (!Object.keys(putHeaders).some((k) => k.toLowerCase() === 'content-type')) {
+    putHeaders['Content-Type'] = contentType;
+  }
+
+  const putResponse = await fetch(presigned.uploadUrl, {
+    method: 'PUT',
+    headers: putHeaders,
+    body: file,
+  });
+
+  if (!putResponse.ok) {
+    throw new ApiError({
+      status: putResponse.status,
+      detail: 'Tải tệp lên hệ thống lưu trữ thất bại. Vui lòng thử lại.',
+    });
+  }
+
+  const { data: verified } = await apiClient.post<FileView>(
+    `/companies/${companyId}/files/${presigned.fileId}/verify`,
+  );
+
+  return verified;
+}
+
+export async function getCompanyFileDownloadUrl(
+  companyId: UUID,
+  fileId: UUID,
+): Promise<DownloadUrlResponse> {
+  const { data } = await apiClient.get<DownloadUrlResponse>(
+    `/companies/${companyId}/files/${fileId}/download-url`,
+  );
+  return data;
+}
