@@ -17,12 +17,12 @@ export function AppLayout() {
   return <div className="flex h-dvh w-full overflow-hidden bg-surface">
     <a href="#main-content" className="sr-only z-50 focus:not-sr-only focus:fixed focus:bg-primary focus:p-3">Đến nội dung chính</a>
     <SidebarRail workspaces={workspaces} activeWorkspaceId={activeWorkspaceId} />
-    <nav aria-label="Điều hướng chính" className="hidden w-[244px] shrink-0 overflow-hidden border-r border-sidebar-border bg-inverse-surface md:block">
+    <nav aria-label="Điều hướng chính" className="hidden w-[244px] shrink-0 overflow-hidden border-r border-sidebar-border bg-inverse-surface lg:block">
       <NavigationDrawer activeWorkspace={activeWorkspace} activeWorkspaceId={activeWorkspaceId} />
     </nav>
     <div className="flex min-w-0 flex-1 flex-col">
       <Navbar onOpenMobileMenu={() => setMobileMenuOpen(true)} mobileMenuOpen={mobileMenuOpen} />
-      <main id="main-content" tabIndex={-1} className="custom-scrollbar min-w-0 flex-1 overflow-auto p-4 md:p-8"><Outlet /></main>
+      <main id="main-content" tabIndex={-1} className="custom-scrollbar min-w-0 flex-1 overflow-auto p-4 lg:p-8"><Outlet /></main>
     </div>
     <MobileDrawer isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} activeWorkspace={activeWorkspace} activeWorkspaceId={activeWorkspaceId} />
   </div>;

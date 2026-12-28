@@ -29,11 +29,11 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
   const initials = actor?.user.fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((name) => name[0]).join('').toUpperCase() || 'U';
   const workspaceId = location.pathname.match(/^\/workspaces\/([^/]+)/)?.[1];
   const workspace = actor?.workspaces.find((item) => item.id === workspaceId);
-  return <header className="relative z-40 flex h-[72px] shrink-0 items-center justify-between gap-2 border-b border-outline-variant bg-surface-container-low px-3 md:px-8">
+  return <header className="relative z-40 flex h-[72px] shrink-0 items-center justify-between gap-2 border-b border-outline-variant bg-surface-container-low px-3 lg:px-8">
     <div className="flex min-w-0 items-center gap-3">
-      <button type="button" onClick={onOpenMobileMenu} className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-surface md:hidden" aria-label="Mở menu" aria-expanded={mobileMenuOpen} aria-controls="mobile-navigation"><Menu size={22} /></button>
-      <Link to="/home/dashboard" className="flex min-w-0 items-center gap-2 md:hidden"><Box size={22} className="shrink-0 text-link" /><span className="truncate font-bold">Supply Trace</span></Link>
-      <p className="hidden truncate text-sm text-on-surface-variant md:block">{workspace?.name ?? (location.pathname.startsWith('/admin') ? 'Quản trị hệ thống' : 'Công ty')} / Supply Trace</p>
+      <button type="button" onClick={onOpenMobileMenu} className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-surface lg:hidden" aria-label="Mở menu" aria-expanded={mobileMenuOpen} aria-controls="mobile-navigation"><Menu size={22} /></button>
+      <Link to="/home/dashboard" className="flex min-w-0 items-center gap-2 lg:hidden"><Box size={22} className="shrink-0 text-link" /><span className="truncate font-bold">Supply Trace</span></Link>
+      <p className="hidden truncate text-sm text-on-surface-variant lg:block">{workspace?.name ?? (location.pathname.startsWith('/admin') ? 'Quản trị hệ thống' : 'Công ty')} / Supply Trace</p>
     </div>
     <div className="flex shrink-0 items-center gap-1 sm:gap-4">
       <Link to="/home/notifications" className="grid size-11 place-items-center rounded-md hover:bg-surface" aria-label="Thông báo"><Bell size={20} /></Link>

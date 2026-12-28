@@ -24,6 +24,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ShowForBundle, ShowForSystemAdmin } from '@core/guards/Guards';
 import type { WorkspaceSummary } from '@core/auth/auth.types';
 import type { UUID } from '@shared/types/common';
+import { useAuthStore } from '@core/auth/auth.store';
 
 interface NavigationDrawerProps {
   activeWorkspace: WorkspaceSummary | null;
@@ -77,12 +78,24 @@ export function NavigationDrawer({
   onNavigate,
 }: NavigationDrawerProps) {
   const location = useLocation();
+  const navigate = useNavigate();
+  const actor = useAuthStore((state) => state.actor);
   const isHome = location.pathname.startsWith('/home');
   const isAdmin = location.pathname.startsWith('/admin');
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-inverse-surface p-3 text-sidebar-text">
       <div className="flex h-[60px] shrink-0 items-center gap-3 px-2 text-xl font-bold text-white"><Box className="text-primary" size={26} />Supply Trace</div>
+      <div className="my-3 rounded-md bg-sidebar-hover p-3 lg:hidden">
+        <label htmlFor={onNavigate ? 'mobile-context' : 'desktop-context'} className="mb-2 block text-xs text-sidebar-muted">Chuyển không gian</label>
+        <select id={onNavigate ? 'mobile-context' : 'desktop-context'} aria-label="Chuyển không gian" value={activeWorkspaceId ?? (isAdmin ? '/admin/companies' : '/home/dashboard')}
+          onChange={(event) => { navigate(event.target.value.startsWith('/') ? event.target.value : `/workspaces/${event.target.value}/overview`); onNavigate?.(); }}
+          className="min-h-11 w-full min-w-0 rounded-md border border-sidebar-border bg-inverse-surface px-2 text-sm text-sidebar-text focus-visible:outline-2 focus-visible:outline-primary">
+          <option value="/home/dashboard">Home · Công ty</option>
+          {actor?.workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+          {actor?.systemRoles.includes('SYSTEM_ADMIN') && <option value="/admin/companies">Quản trị hệ thống</option>}
+        </select>
+      </div>
       <div className="mb-3 px-2">
         <p className="text-sidebar-muted text-[11px] font-bold uppercase tracking-widest">
           {isAdmin ? 'System Admin' : isHome ? 'Công ty' : 'Workspace'}

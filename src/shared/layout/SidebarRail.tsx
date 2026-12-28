@@ -16,7 +16,7 @@ export function SidebarRail({ workspaces, activeWorkspaceId }: SidebarRailProps)
   const isAdmin = location.pathname.startsWith('/admin');
 
   return (
-    <aside className="hidden md:flex w-14 border-r border-sidebar-border bg-inverse-surface flex-col items-center py-4 z-40 shrink-0 h-full">
+    <aside className="hidden lg:flex w-14 border-r border-sidebar-border bg-inverse-surface flex-col items-center py-4 z-40 shrink-0 h-full">
       <div className="flex flex-col items-center w-full px-1.5 gap-2">
         <button
           type="button"

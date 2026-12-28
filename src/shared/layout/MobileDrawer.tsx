@@ -1,4 +1,5 @@
-import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
 import type { WorkspaceSummary } from '@core/auth/auth.types';
 import type { UUID } from '@shared/types/common';
@@ -11,51 +12,35 @@ interface MobileDrawerProps {
   activeWorkspaceId: UUID | null;
 }
 
-export function MobileDrawer({
-  isOpen,
-  onClose,
-  activeWorkspace,
-  activeWorkspaceId,
-}: MobileDrawerProps) {
-  return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-[900] md:hidden flex">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="absolute inset-0 bg-inverse-surface/60 backdrop-blur-xs"
-          />
-          <motion.div
-            initial={{ x: '-100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '-100%' }}
-            transition={{ type: 'tween', duration: 0.2 }}
-            className="relative w-72 max-w-[85vw] h-full bg-white shadow-2xl flex flex-col"
-          >
-            <div className="flex items-center justify-between px-4 h-14 border-b border-outline-variant/50">
-              <span className="font-manrope font-extrabold text-inverse-surface">Menu</span>
-              <button
-                type="button"
-                onClick={onClose}
-                className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface"
-                aria-label="Đóng menu"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto">
-              <NavigationDrawer
-                activeWorkspace={activeWorkspace}
-                activeWorkspaceId={activeWorkspaceId}
-                onNavigate={onClose}
-              />
-            </div>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
-  );
+export function MobileDrawer({ isOpen, onClose, activeWorkspace, activeWorkspaceId }: MobileDrawerProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const location = useLocation();
+  useEffect(() => { closeRef.current(); }, [location.key]);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || !isOpen) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    if (!dialog.open) dialog.showModal();
+    document.body.style.overflow = 'hidden';
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const resize = () => { if (desktop.matches) closeRef.current(); };
+    desktop.addEventListener('change', resize);
+    return () => {
+      if (dialog.open) dialog.close();
+      document.body.style.overflow = previousOverflow;
+      desktop.removeEventListener('change', resize);
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, [isOpen]);
+  return <dialog ref={dialogRef} id="mobile-navigation" aria-label="Điều hướng chính" onCancel={(event) => { event.preventDefault(); onClose(); }}
+    onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[min(300px,90vw)] max-w-none border-0 bg-inverse-surface p-0 text-sidebar-text backdrop:bg-inverse-surface/60">
+    <div className="flex h-full min-h-0 flex-col">
+      <button autoFocus type="button" onClick={onClose} className="absolute right-2 top-4 z-10 grid size-11 place-items-center rounded-md hover:bg-sidebar-hover" aria-label="Đóng menu"><X size={20} /></button>
+      <NavigationDrawer activeWorkspace={activeWorkspace} activeWorkspaceId={activeWorkspaceId} onNavigate={onClose} />
+    </div>
+  </dialog>;
 }
