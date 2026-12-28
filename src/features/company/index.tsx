@@ -1,8 +1,11 @@
 import { FeaturePlaceholder } from '@shared/components/FeaturePlaceholder';
+import { AuthSessionBar } from '@core/auth/AuthSessionBar';
 
 export function CompanyOnboardingPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-surface">
+    <div className="min-h-svh bg-surface">
+      <AuthSessionBar />
+      <div className="mx-auto max-w-4xl p-6">
       <FeaturePlaceholder
         title="Bắt đầu với Công ty"
         description="Tài khoản chưa thuộc công ty nào: tạo công ty mới hoặc gửi yêu cầu gia nhập công ty hiện có."
@@ -13,6 +16,7 @@ export function CompanyOnboardingPage() {
           'POST /api/v1/companies/{companyId}/join-requests',
         ]}
       />
+      </div>
     </div>
   );
 }

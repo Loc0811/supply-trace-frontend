@@ -7,6 +7,11 @@ export const authApi = {
     return data;
   },
 
+  async logout(allDevices: boolean, accessToken: string): Promise<void> {
+    await apiClient.post('/auth/logout', { allDevices }, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+  },
   async login(payload: LoginPayload): Promise<Tokens> {
     const { data } = await apiClient.post<Tokens>('/auth/login', payload);
     return data;

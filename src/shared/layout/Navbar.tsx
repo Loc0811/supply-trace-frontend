@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bell, LogOut, Menu, QrCode } from 'lucide-react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '@core/api/client';
 import { useAuthStore } from '@core/auth/auth.store';
 import { NOTIFICATIONS_QUERY_KEY } from '@core/realtime/useRealtimeSync';
-import { stompManager } from '@core/realtime/stompClient';
+import { useLogout } from '@core/auth/useLogout';
 import type { PageResponse } from '@shared/types/common';
 
 interface NavbarProps {
@@ -14,9 +14,8 @@ interface NavbarProps {
 
 export function Navbar({ onOpenMobileMenu }: NavbarProps) {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const actor = useAuthStore((s) => s.actor);
-  const clearSession = useAuthStore((s) => s.clearSession);
+  const { logout: handleLogout } = useLogout();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -43,19 +42,6 @@ export function Navbar({ onOpenMobileMenu }: NavbarProps) {
     return () => document.removeEventListener('mousedown', onOutsideClick);
   }, []);
 
-  const handleLogout = async (allDevices = false) => {
-    setMenuOpen(false);
-    try {
-      await apiClient.post('/auth/logout', { allDevices });
-    } catch {
-      // Clear local session even if backend session already expired
-    } finally {
-      stompManager.disconnect();
-      clearSession();
-      queryClient.clear();
-      navigate('/login', { replace: true });
-    }
-  };
 
   const initials =
     actor?.user.fullName
