@@ -1,7 +1,12 @@
 import { apiClient } from '@core/api/client';
-import type { ActorContext, LoginPayload, Tokens } from './auth.types';
+import type { ActorContext, LoginPayload, RegisterPayload, Tokens, UserView } from './auth.types';
 
 export const authApi = {
+  async register(payload: RegisterPayload): Promise<UserView> {
+    const { data } = await apiClient.post<UserView>('/auth/register', payload);
+    return data;
+  },
+
   async login(payload: LoginPayload): Promise<Tokens> {
     const { data } = await apiClient.post<Tokens>('/auth/login', payload);
     return data;
