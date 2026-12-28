@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Bell,
+  Box,
   Boxes,
   Building2,
   ClipboardList,
@@ -45,17 +46,18 @@ function NavItem({ icon: Icon, label, path, current, onNavigate }: NavItemProps)
   return (
     <button
       type="button"
+      aria-current={isActive ? 'page' : undefined}
       onClick={() => {
         navigate(path);
         onNavigate?.();
       }}
-      className={`w-full flex items-center gap-2.5 py-2 px-3 rounded-lg text-sm transition-all text-left ${
+      className={`w-full flex min-h-11 items-center gap-2.5 py-2 px-3 rounded-md text-sm transition-colors text-left ${
         isActive
-          ? 'text-on-surface font-bold bg-surface border-l-2 border-primary'
-          : 'text-on-surface-variant hover:bg-surface/80 hover:text-on-surface'
+          ? 'text-on-surface font-bold bg-primary-container'
+          : 'text-sidebar-text hover:bg-sidebar-hover'
       }`}
     >
-      <Icon size={16} className={isActive ? 'text-primary shrink-0' : 'shrink-0'} />
+      <Icon size={18} className="shrink-0" />
       <span className="truncate">{label}</span>
     </button>
   );
@@ -63,7 +65,7 @@ function NavItem({ icon: Icon, label, path, current, onNavigate }: NavItemProps)
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant/60 px-3 pt-3 pb-1">
+    <p className="text-[11px] font-bold uppercase tracking-wider text-sidebar-muted px-3 pt-5 pb-2">
       {children}
     </p>
   );
@@ -79,22 +81,23 @@ export function NavigationDrawer({
   const isAdmin = location.pathname.startsWith('/admin');
 
   return (
-    <div className="flex flex-col h-full bg-white p-3">
+    <div className="flex h-full min-h-0 flex-col bg-inverse-surface p-3 text-sidebar-text">
+      <div className="flex h-[60px] shrink-0 items-center gap-3 px-2 text-xl font-bold text-white"><Box className="text-primary" size={26} />Supply Trace</div>
       <div className="mb-3 px-2">
-        <p className="text-on-surface-variant/70 text-[11px] font-bold uppercase tracking-widest">
+        <p className="text-sidebar-muted text-[11px] font-bold uppercase tracking-widest">
           {isAdmin ? 'System Admin' : isHome ? 'Công ty' : 'Workspace'}
         </p>
         {!isHome && !isAdmin && activeWorkspace && (
           <div className="flex items-center gap-1.5 mt-1">
             <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
-            <span className="text-on-surface font-bold text-sm truncate">
+            <span className="text-sidebar-text font-bold text-sm truncate">
               {activeWorkspace.name}
             </span>
           </div>
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto no-scrollbar flex flex-col gap-0.5">
+      <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-0.5">
         {isAdmin ? (
           <ShowForSystemAdmin>
             <NavItem

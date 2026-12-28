@@ -16,7 +16,7 @@ export function SidebarRail({ workspaces, activeWorkspaceId }: SidebarRailProps)
   const isAdmin = location.pathname.startsWith('/admin');
 
   return (
-    <aside className="hidden md:flex w-14 bg-inverse-surface sidebar-gradient flex-col items-center py-4 z-40 shrink-0 h-full">
+    <aside className="hidden md:flex w-14 border-r border-sidebar-border bg-inverse-surface flex-col items-center py-4 z-40 shrink-0 h-full">
       <div className="flex flex-col items-center w-full px-1.5 gap-2">
         <button
           type="button"
@@ -24,7 +24,7 @@ export function SidebarRail({ workspaces, activeWorkspaceId }: SidebarRailProps)
           title="Công ty & Tổng quan"
           className={`w-9 h-9 flex items-center justify-center rounded-xl transition-all relative ${
             isHome
-              ? 'bg-primary text-white shadow-lg shadow-primary/25'
+              ? 'bg-primary-container text-on-surface shadow-lg shadow-primary/25'
               : 'bg-white/5 text-white/50 hover:bg-white/10 hover:text-white'
           }`}
         >
@@ -41,8 +41,8 @@ export function SidebarRail({ workspaces, activeWorkspaceId }: SidebarRailProps)
             title="Quản trị hệ thống (SYSTEM_ADMIN)"
             className={`w-9 h-9 flex items-center justify-center rounded-xl transition-all relative ${
               isAdmin
-                ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/25'
-                : 'bg-white/5 text-amber-300/70 hover:bg-white/10 hover:text-amber-200'
+                ? 'bg-primary-container text-on-surface shadow-lg shadow-amber-500/25'
+                : 'bg-white/5 text-sidebar-muted hover:bg-white/10 hover:text-white'
             }`}
           >
             <ShieldAlert size={18} />
@@ -74,7 +74,7 @@ export function SidebarRail({ workspaces, activeWorkspaceId }: SidebarRailProps)
               title={ws.name}
               className={`w-9 h-9 shrink-0 flex items-center justify-center rounded-xl text-xs font-bold transition-all relative ${
                 isActive
-                  ? 'bg-primary text-white shadow-lg shadow-primary/25 scale-105'
+                  ? 'bg-primary-container text-on-surface shadow-lg shadow-primary/25 scale-105'
                   : 'bg-white/8 text-white/70 hover:bg-white/15 hover:text-white'
               }`}
             >
@@ -94,7 +94,7 @@ export function SidebarRail({ workspaces, activeWorkspaceId }: SidebarRailProps)
             type="button"
             onClick={() => navigate('/home/workspaces')}
             title="Quản lý / Tạo Workspace"
-            className="w-9 h-9 flex items-center justify-center bg-primary text-white rounded-full shadow-lg shadow-primary/25 hover:scale-105 transition-transform"
+            className="w-9 h-9 flex items-center justify-center bg-primary-container text-on-surface rounded-full shadow-lg shadow-primary/25 hover:scale-105 transition-transform"
           >
             <PlusCircle size={19} />
           </button>

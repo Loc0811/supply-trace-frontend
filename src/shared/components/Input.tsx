@@ -25,7 +25,7 @@ export function Input({ id, label, hint, error, type = 'text', className,
           aria-describedby={fieldDescriptionIds(fieldId, hint != null, Boolean(error), describedBy)} />
         {isPassword && (
           <button type="button" disabled={props.disabled}
-            className="absolute end-[3px] top-[3px] grid size-[43px] cursor-pointer place-items-center rounded-sm text-[#685f54] hover:bg-[#fbf8f1] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#805209] disabled:cursor-default"
+            className="absolute end-[3px] top-[3px] grid size-[43px] cursor-pointer place-items-center rounded-sm text-on-surface-variant hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-link disabled:cursor-default"
             onClick={() => setVisible((current) => !current)}
             aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} aria-pressed={visible} aria-controls={fieldId}>
             {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}

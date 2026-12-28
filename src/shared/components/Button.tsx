@@ -8,10 +8,10 @@ export interface ButtonProps extends ComponentPropsWithRef<'button'> {
 }
 
 const styles = {
-  primary: 'rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 enabled:hover:bg-primary-dark',
+  primary: 'rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary enabled:hover:bg-primary-dark enabled:active:bg-primary-active',
   secondary: 'rounded-xl bg-surface-container-high px-4 py-2.5 text-sm font-semibold text-on-surface enabled:hover:bg-surface-container-highest',
   danger: 'rounded-xl bg-red-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-red-500/20 enabled:hover:bg-red-600',
-  auth: 'w-full min-h-[46px] rounded-md border border-[#e6dfd5] bg-[#f2b740] px-4 py-3 font-inter text-[15px] leading-5 font-semibold text-[#322b24]',
+  auth: 'w-full min-h-[46px] rounded-md border border-outline-variant bg-primary px-4 py-3 font-inter text-[15px] leading-5 font-semibold text-on-surface enabled:cursor-pointer enabled:hover:bg-primary-dark enabled:active:bg-primary-active',
 };
 
 export function Button({
@@ -27,8 +27,8 @@ export function Button({
   return (
     <button {...props} type={type} disabled={disabled || loading}
       aria-busy={loading || props['aria-busy']}
-      className={['inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed',
-        variant !== 'auth' && 'disabled:opacity-60', styles[variant], className].filter(Boolean).join(' ')}>
+      className={['inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60',
+        styles[variant], className].filter(Boolean).join(' ')}>
       {loading && <Loader2 size={16} aria-hidden="true" className="shrink-0 animate-spin motion-reduce:animate-none" />}
       {loading ? loadingText : children}
     </button>

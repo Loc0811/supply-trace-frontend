@@ -48,7 +48,7 @@ export function Pagination({ page, totalPages, onPageChange }: PaginationProps) 
             onClick={() => onPageChange(item)}
             className={`w-9 h-9 rounded-xl text-sm font-bold transition-all ${
               page === item
-                ? 'bg-primary text-white shadow-md shadow-primary/20'
+                ? 'bg-primary text-on-primary shadow-md shadow-primary/20'
                 : 'text-on-surface-variant hover:bg-surface-container-high'
             }`}
           >

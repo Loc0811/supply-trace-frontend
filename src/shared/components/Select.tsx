@@ -36,7 +36,7 @@ export function Select({ id, label, options, placeholder = 'Chọn giá trị', 
             <option key={option.value} value={option.value} disabled={option.disabled}>{option.label}</option>
           ))}
         </select>
-        {!listbox && <ChevronDown size={18} aria-hidden="true" className="pointer-events-none absolute end-3.5 top-4 text-[#685f54]" />}
+        {!listbox && <ChevronDown size={18} aria-hidden="true" className="pointer-events-none absolute end-3.5 top-4 text-on-surface-variant" />}
       </div>
     </FormField>
   );
