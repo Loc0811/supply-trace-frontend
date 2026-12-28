@@ -1,5 +1,8 @@
 const ACCESS_TOKEN_KEY = 'supply_trace_access_token';
 const REFRESH_TOKEN_KEY = 'supply_trace_refresh_token';
+let sessionVersion = 0;
+
+export function getSessionVersion(): number { return sessionVersion; }
 
 export const AUTH_LOGOUT_EVENT = 'supply-trace:auth-logout';
 export const AUTH_TOKENS_UPDATED_EVENT = 'supply-trace:auth-tokens-updated';
@@ -24,6 +27,7 @@ export function setStoredTokens(tokens: StoredTokens): void {
 }
 
 export function clearStoredTokens(): void {
+  sessionVersion += 1;
   localStorage.removeItem(ACCESS_TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
 }
