@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { authDestination } from '@core/auth/auth.navigation';
 import { authApi } from '@core/auth/auth.api';
 import { useAuthStore } from '@core/auth/auth.store';
 import { AUTH_ME_QUERY_KEY } from '@core/auth/useBootstrapAuth';
@@ -12,6 +13,7 @@ import type { LoginPayload } from '../types';
 
 export function useLogin() {
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const submitting = useRef(false);
   const wasSubmitting = useRef(false);
@@ -54,7 +56,7 @@ export function useLogin() {
       useAuthStore.getState().setActor(actor);
       useAuthStore.getState().setSession(tokens);
       form.reset();
-      navigate(actor.company ? '/home/dashboard' : '/onboarding/company', { replace: true });
+      navigate(authDestination(actor, location.state?.from), { replace: true });
     } catch (error) {
       const problem = parseApiError(error);
       if (!credentialsAccepted) {

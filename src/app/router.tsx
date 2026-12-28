@@ -4,6 +4,8 @@ import {
   BundleGuard,
   CompanyGuard,
   SystemAdminGuard,
+  GuestGuard,
+  OnboardingGuard,
 } from '@core/guards/Guards';
 import { AppLayout } from '@shared/layout/AppLayout';
 import { LoginPage, RegisterPage } from '@features/auth';
@@ -39,20 +41,34 @@ import {
   AdminDltPage,
   AdminModerationPage,
 } from '@features/admin';
+import { SessionRecovery } from '@core/auth/SessionRecovery';
+import { LoadingSpinner } from '@shared/components/LoadingSpinner';
+import { Outlet } from 'react-router-dom';
 
-export function AppRouter({ isBootstrapping }: { isBootstrapping: boolean }) {
+function SessionGate({ loading, error, retry, retrying }: { loading: boolean; error: boolean; retry: () => void; retrying: boolean }) {
+  if (error) return <SessionRecovery retry={retry} isRetrying={retrying} />;
+  if (loading) return <LoadingSpinner fullScreen label="Đang tải phiên làm việc..." />;
+  return <Outlet />;
+}
+
+export function AppRouter({ isBootstrapping, isRetryingSession, sessionError, retrySession }: { isBootstrapping: boolean; isRetryingSession: boolean; sessionError: boolean; retrySession: () => void }) {
   return (
     <Routes>
       {/* Public routes (no authentication required) */}
       <Route path="/" element={<Navigate to="/home/dashboard" replace />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
       <Route path="/trace/:token" element={<PublicTracePage />} />
+      <Route element={<SessionGate loading={isBootstrapping} error={sessionError} retry={retrySession} retrying={isRetryingSession} />}>
+      <Route element={<GuestGuard />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+      </Route>
 
       {/* Authenticated routes */}
       <Route element={<AuthGuard isLoading={isBootstrapping} redirectTo="/login" />}>
         {/* Onboarding when user does not belong to any ACTIVE company */}
-        <Route path="/onboarding/company" element={<CompanyOnboardingPage />} />
+        <Route element={<OnboardingGuard />}>
+          <Route path="/onboarding/company" element={<CompanyOnboardingPage />} />
+        </Route>
 
         {/* Authenticated Workspace / Company App Shell */}
         <Route element={<CompanyGuard redirectTo="/onboarding/company" />}>
@@ -110,6 +126,7 @@ export function AppRouter({ isBootstrapping }: { isBootstrapping: boolean }) {
             </Route>
           </Route>
         </Route>
+      </Route>
       </Route>
 
       <Route path="*" element={<Navigate to="/home/dashboard" replace />} />

@@ -3,6 +3,19 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@core/auth/auth.store';
 import { LoadingSpinner } from '@shared/components/LoadingSpinner';
 import type { BundleCode } from '@shared/types/common';
+import { authDestination } from '@core/auth/auth.navigation';
+
+export function GuestGuard() {
+  const { isAuthenticated, actor } = useAuthStore();
+  const location = useLocation();
+  if (isAuthenticated && actor) return <Navigate to={authDestination(actor, location.state?.from)} replace />;
+  return <Outlet />;
+}
+
+export function OnboardingGuard() {
+  const actor = useAuthStore((state) => state.actor);
+  return actor?.company ? <Navigate to="/home/dashboard" replace /> : <Outlet />;
+}
 
 interface AuthGuardProps {
   isLoading?: boolean;
