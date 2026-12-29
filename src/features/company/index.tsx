@@ -1,6 +1,5 @@
 import { FeaturePlaceholder } from '@shared/components/FeaturePlaceholder';
 export { CompanyOnboardingPage } from './pages/CompanyOnboardingPage';
-
 export function DashboardPage() {
   return (
     <FeaturePlaceholder
@@ -12,40 +11,5 @@ export function DashboardPage() {
     />
   );
 }
-
-export function CompanyProfilePage() {
-  return (
-    <FeaturePlaceholder
-      title="Hồ sơ Công ty & Bundles"
-      description="Cập nhật tên/mã số thuế công ty (kích hoạt tự cập nhật Public QR 6.2), bật/tắt nhóm quyền SUPPLY / TRANSPORT / DISTRIBUTION."
-      sprint="FE Sprint 1"
-      featurePath="src/features/company/"
-      endpoints={[
-        'GET /api/v1/companies/{companyId}',
-        'PATCH /api/v1/companies/{companyId}',
-        'GET /api/v1/companies/{companyId}/bundles',
-        'POST /api/v1/companies/{companyId}/bundles/{code}/enable|disable',
-        'POST /api/v1/companies/{companyId}/ownership-transfers (chờ BE Sprint 6)',
-      ]}
-    />
-  );
-}
-
-export function CompanyMembersRolesPage() {
-  return (
-    <FeaturePlaceholder
-      title="Nhân sự & Phân quyền Công ty"
-      description="Duyệt đơn gia nhập, đình chỉ/mở lại nhân sự, quản lý Role động và gán quyền từ danh mục /api/v1/access/permissions."
-      sprint="FE Sprint 1"
-      featurePath="src/features/company/"
-      endpoints={[
-        'GET /api/v1/access/permissions',
-        'GET /api/v1/companies/{companyId}/members',
-        'GET /api/v1/companies/{companyId}/join-requests',
-        'POST /api/v1/companies/{companyId}/join-requests/{requestId}/approve|reject',
-        'GET/POST /api/v1/companies/{companyId}/roles',
-        'PUT /api/v1/companies/{companyId}/members/{membershipId}/roles',
-      ]}
-    />
-  );
-}
+// Both navigation entries open the management screen from Figma 03B.01.
+export { CompanyProfilePage, CompanyProfilePage as CompanyMembersRolesPage } from './pages/CompanyProfilePage';
