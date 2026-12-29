@@ -1,25 +1,5 @@
 import { FeaturePlaceholder } from '@shared/components/FeaturePlaceholder';
-
-
-export function CompanyOnboardingPage() {
-  return (
-    <div className="min-h-svh bg-surface">
-
-      <div className="mx-auto max-w-4xl p-6">
-      <FeaturePlaceholder
-        title="Bắt đầu với Công ty"
-        description="Tài khoản chưa thuộc công ty nào: tạo công ty mới hoặc gửi yêu cầu gia nhập công ty hiện có."
-        sprint="FE Sprint 1"
-        featurePath="src/features/company/"
-        endpoints={[
-          'POST /api/v1/companies',
-          'POST /api/v1/companies/{companyId}/join-requests',
-        ]}
-      />
-      </div>
-    </div>
-  );
-}
+export { CompanyOnboardingPage } from './pages/CompanyOnboardingPage';
 
 export function DashboardPage() {
   return (
