@@ -10,7 +10,7 @@ import {
 import { AppLayout } from '@shared/layout/AppLayout';
 import { LoginPage, RegisterPage } from '@features/auth';
 import {
-  CompanyMembersRolesPage,
+  CompanyRolesPage,
   CompanyOnboardingPage,
   CompanyProfilePage,
   DashboardPage,
@@ -81,7 +81,7 @@ export function AppRouter({ isBootstrapping, isRetryingSession, sessionError, re
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="company" element={<CompanyProfilePage />} />
               <Route path="company/find" element={<CompanyOnboardingPage />} />
-              <Route path="members" element={<CompanyMembersRolesPage />} />
+              <Route path="members" element={<CompanyRolesPage />} />
               <Route path="workspaces" element={<WorkspaceListPage />} />
               <Route path="locations" element={<LocationsPage />} />
               <Route path="certifications" element={<CertificationsPage />} />

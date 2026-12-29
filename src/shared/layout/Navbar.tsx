@@ -31,7 +31,8 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
   const workspaceId = location.pathname.match(/^\/workspaces\/([^/]+)/)?.[1];
   const workspace = actor?.workspaces.find((item) => item.id === workspaceId);
   const breadcrumb = location.pathname.startsWith('/onboarding/company') || location.pathname === '/home/company/find' ? 'Công ty / Tìm công ty'
-    : ['/home/company', '/home/members'].includes(location.pathname) ? 'Công ty / Quản lý chung'
+    : location.pathname === '/home/company' ? 'Công ty / Quản lý chung'
+    : location.pathname === '/home/members' ? 'Công ty / Vai trò công ty'
     : location.pathname === '/home/dashboard' ? 'Công ty / Tổng quan'
     : `${workspace?.name ?? (location.pathname.startsWith('/admin') ? 'Quản trị hệ thống' : 'Công ty')} / Supply Trace`;
   return <header className="relative z-40 flex h-[72px] shrink-0 items-center justify-between gap-2 border-b border-outline-variant bg-surface-container-low px-3 lg:px-8">

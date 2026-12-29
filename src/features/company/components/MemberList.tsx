@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { MoreHorizontal } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { getSessionVersion } from '@core/api/tokens';
 import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
-import { Button } from '@shared/components/Button';
 import { ConfirmModal } from '@shared/components/ConfirmModal';
 import { Table, type TableColumn } from '@shared/components/Table';
 import { formatDateTime } from '@shared/utils/format';
@@ -12,20 +13,61 @@ import { companyError } from '../api/company.errors';
 import type { CompanyMember } from '../types';
 import { CompanyStatus } from './CompanyStatus';
 import { CompanyQueryError } from './CompanyQueryError';
+import { MemberRoleAssignment } from './MemberRoleAssignment';
+
+function MemberActions({ name, disabled, onRoles, onStatus, active }: {
+  name: string; disabled: boolean; onRoles?: () => void; onStatus?: () => void; active: boolean;
+}) {
+  const id = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState({ left: 0, top: 0 });
+  useEffect(() => {
+    if (!open) return;
+    panel.current?.querySelector('button')?.focus({ preventScroll: true });
+    const close = () => panel.current?.hidePopover();
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', close, true);
+    return () => { window.removeEventListener('resize', close); window.removeEventListener('scroll', close, true); };
+  }, [open]);
+  const choose = (action?: () => void) => { panel.current?.hidePopover(); action?.(); };
+  return <>
+    <button type="button" aria-label={`Thao tác ${name}`} aria-expanded={open} popoverTarget={id} disabled={disabled}
+      className="inline-grid size-11 place-items-center rounded-md hover:bg-surface disabled:opacity-60"
+      onClick={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        const height = onRoles && onStatus ? 104 : 60;
+        setPosition({ left: Math.max(8, Math.min(rect.right - 192, window.innerWidth - 200)), top: rect.bottom + height + 4 > window.innerHeight ? Math.max(8, rect.top - height - 4) : rect.bottom + 4 });
+      }}><MoreHorizontal size={20} aria-hidden="true" /></button>
+    <div id={id} ref={panel} popover="auto" onToggle={(event) => setOpen(event.newState === 'open')} style={position}
+      className="fixed inset-auto m-0 hidden w-48 max-w-[calc(100vw-16px)] rounded-md border border-outline-variant bg-surface-container-low p-2 text-on-surface shadow-lg [&:popover-open]:block">
+      {onRoles && <button type="button" onClick={() => choose(onRoles)} className="min-h-11 w-full rounded-md px-3 text-left text-sm hover:bg-surface">Đổi vai trò</button>}
+      {onStatus && <button type="button" onClick={() => choose(onStatus)} className="min-h-11 w-full rounded-md px-3 text-left text-sm hover:bg-surface">{active ? 'Đình chỉ' : 'Mở lại'}</button>}
+    </div>
+  </>;
+}
 
 export function MemberList({ companyId, ownerUserId }: { companyId: string; ownerUserId: string }) {
   const userId = useAuthStore((state) => state.actor?.user.id);
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<CompanyMember | null>(null);
+  const [assigning, setAssigning] = useState<CompanyMember | null>(null);
   const query = useCompanyMembers(companyId, page);
   const mutation = useCompanyMutation(companyId);
   const columns: TableColumn<CompanyMember>[] = [
-    { key: 'name', title: 'Nhân viên', className: 'min-w-48 max-w-72', render: (member) => <div className="break-words"><p className="font-semibold">{member.full_name}{member.user_id === userId && <span className="ml-2 text-xs font-normal text-on-surface-variant">(Bạn)</span>}</p><p className="mt-1 break-all text-xs text-on-surface-variant">{member.email}</p>{member.user_id === ownerUserId && <p className="mt-1 text-xs font-semibold text-link">Chủ sở hữu</p>}</div> },
+    { key: 'name', title: 'Nhân viên', className: 'min-w-48 max-w-72', render: (member) => <div className="break-words"><p className="font-semibold">{member.full_name}{member.user_id === userId && <span className="ml-2 text-xs font-normal text-on-surface-variant">(Bạn)</span>}</p><p className="mt-1 break-all text-xs text-on-surface-variant">{member.email}</p></div> },
+    { key: 'roles', title: 'Vai trò', className: 'min-w-36 max-w-60', render: (member) => member.roles?.length
+      ? <ul className="space-y-1">{member.roles.map((role) => <li key={role.id} className={`break-words ${role.is_system_default ? 'font-semibold text-link' : ''}`}>{role.name}{role.status === 'INACTIVE' && <span className="ml-1 text-xs text-on-surface-variant">(Ngừng hoạt động)</span>}</li>)}</ul>
+      : <span className="text-on-surface-variant">Chưa gán vai trò</span> },
     { key: 'status', title: 'Trạng thái', className: 'whitespace-nowrap', render: (member) => <CompanyStatus status={member.status} /> },
-    { key: 'dates', title: 'Ngày tham gia / rời', className: 'min-w-36', render: (member) => <div className="text-xs leading-6"><p>{formatDateTime(member.joined_at)}</p>{member.left_at && <p className="text-on-surface-variant">Rời: {formatDateTime(member.left_at)}</p>}</div> },
+    { key: 'joined_at', title: 'Ngày tham gia', className: 'min-w-36', render: (member) => <span className="text-xs leading-6">{formatDateTime(member.joined_at)}</span> },
     { key: 'actions', title: 'Thao tác', align: 'right', className: 'whitespace-nowrap', render: (member) => {
-      if (member.user_id === ownerUserId || member.user_id === userId || member.left_at || !['ACTIVE', 'SUSPENDED'].includes(member.status)) return <span className="text-on-surface-variant">—</span>;
-      return <Button variant="secondary" disabled={mutation.isPending} onClick={() => { mutation.reset(); setSelected(member); }} aria-label={`${member.status === 'ACTIVE' ? 'Đình chỉ' : 'Mở lại'} ${member.full_name}`}>{member.status === 'ACTIVE' ? 'Đình chỉ' : 'Mở lại'}</Button>;
+      const canAssign = member.status === 'ACTIVE' && !member.left_at;
+      const canChangeStatus = member.user_id !== ownerUserId && member.user_id !== userId && !member.left_at && ['ACTIVE', 'SUSPENDED'].includes(member.status);
+      if (!canAssign && !canChangeStatus) return <span className="text-on-surface-variant">—</span>;
+      return <MemberActions name={member.full_name} disabled={mutation.isPending} active={member.status === 'ACTIVE'}
+        onRoles={canAssign ? () => setAssigning(member) : undefined}
+        onStatus={canChangeStatus ? () => { mutation.reset(); setSelected(member); } : undefined} />;
     } },
   ];
   const confirm = () => {
@@ -38,7 +80,7 @@ export function MemberList({ companyId, ownerUserId }: { companyId: string; owne
     });
   };
   return <section className="min-w-0 rounded-md border border-outline-variant bg-surface-container-low p-4 sm:p-6" aria-labelledby="company-members-title">
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 id="company-members-title" className="text-xl font-bold">Nhân viên</h2>{query.data && <span className="text-sm text-on-surface-variant">{query.data.totalElements} người</span>}</div>
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 id="company-members-title" className="text-xl font-bold">Nhân viên</h2>{query.data && <span className="text-sm text-on-surface-variant">{query.data.totalElements} người</span>}<Link to="/home/members" className="ml-auto text-sm font-semibold text-link hover:underline">Quản lý vai trò →</Link></div>
     {query.isError && !query.isFetching ? <CompanyQueryError error={query.error} onRetry={() => void query.refetch()} /> : <Table caption="Nhân viên công ty" columns={columns} dataSource={query.data?.content ?? []} rowKey={(member) => member.id}
       loading={query.isPending || query.isFetching}
       emptyText="Chưa có nhân viên trong trang này." pagination={{ page, totalPages: query.data?.totalPages ?? 0, onPageChange: setPage }} />}
@@ -46,5 +88,6 @@ export function MemberList({ companyId, ownerUserId }: { companyId: string; owne
       description={selected ? `${selected.full_name}: ${selected.status === 'ACTIVE' ? 'nhân viên sẽ mất quyền truy cập công ty cho đến khi được mở lại.' : 'khôi phục trạng thái hoạt động của nhân viên trong công ty.'}` : ''}
       confirmLabel={selected?.status === 'ACTIVE' ? 'Đình chỉ' : 'Mở lại'} variant={selected?.status === 'ACTIVE' ? 'danger' : 'primary'} isPending={mutation.isPending}
       onConfirm={confirm} onClose={() => setSelected(null)} />
+    {assigning && <MemberRoleAssignment key={assigning.id} companyId={companyId} member={assigning} isOwner={assigning.user_id === ownerUserId} onClose={() => setAssigning(null)} />}
   </section>;
 }

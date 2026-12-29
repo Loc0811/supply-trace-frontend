@@ -1,6 +1,12 @@
 import { parseApiError } from '@core/api/problem';
 
 const businessMessages: Record<string, string> = {
+  'Role name must not be blank.': 'Tên vai trò không được để trống.',
+  'Default Company Owner role cannot be edited.': 'Vai trò Chủ sở hữu mặc định không thể chỉnh sửa.',
+  'Company owner must retain the default owner role.': 'Chủ sở hữu công ty phải giữ vai trò Chủ sở hữu mặc định.',
+  'Cannot assign an inactive role.': 'Không thể gán vai trò đã ngừng hoạt động. Vui lòng chọn lại.',
+  'Unknown, inactive or out-of-scope permission.': 'Có quyền không còn hoạt động hoặc không thuộc phạm vi công ty. Vui lòng tải lại danh mục.',
+  'Active company member was not found.': 'Nhân viên không còn hoạt động trong công ty. Vui lòng tải lại danh sách.',
   'Transfer ownership before leaving the company.': 'Bạn là chủ sở hữu. Cần chuyển quyền sở hữu trước khi rời công ty.',
   'This bundle still has active business operations.': 'Không thể tắt gói vì vẫn còn nghiệp vụ đang hoạt động. Hãy hoàn tất các nghiệp vụ liên quan trước.',
   'Company owner cannot be suspended.': 'Không thể đình chỉ chủ sở hữu công ty.',

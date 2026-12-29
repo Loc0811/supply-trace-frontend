@@ -19,16 +19,16 @@ export const companyApi = {
   async setBundle(companyId: string, code: BundleCode, enabled: boolean): Promise<void> {
     await apiClient.post(`/companies/${companyId}/bundles/${code}/${enabled ? 'enable' : 'disable'}`);
   },
-  async members(companyId: string, page: number, signal?: AbortSignal): Promise<PageResponse<CompanyMember>> {
-    const { data } = await apiClient.get<PageResponse<CompanyMember>>(`/companies/${companyId}/members`, { params: { page, size: 10 }, signal });
+  async members(companyId: string, page: number, signal?: AbortSignal, size = 10): Promise<PageResponse<CompanyMember>> {
+    const { data } = await apiClient.get<PageResponse<CompanyMember>>(`/companies/${companyId}/members`, { params: { page, size }, signal });
     return data;
   },
   async requests(companyId: string, page: number, signal?: AbortSignal): Promise<PageResponse<CompanyJoinRequest>> {
     const { data } = await apiClient.get<PageResponse<CompanyJoinRequest>>(`/companies/${companyId}/join-requests`, { params: { page, size: 5 }, signal });
     return data;
   },
-  async review(companyId: string, requestId: string, approve: boolean): Promise<void> {
-    await apiClient.post(`/companies/${companyId}/join-requests/${requestId}/${approve ? 'approve' : 'reject'}`);
+  async review(companyId: string, requestId: string, approve: boolean, roleIds?: string[]): Promise<void> {
+    await apiClient.post(`/companies/${companyId}/join-requests/${requestId}/${approve ? 'approve' : 'reject'}`, approve && roleIds?.length ? { roleIds } : undefined);
   },
   async setMemberStatus(companyId: string, membershipId: string, active: boolean): Promise<void> {
     await apiClient.post(`/companies/${companyId}/members/${membershipId}/${active ? 'reactivate' : 'suspend'}`);

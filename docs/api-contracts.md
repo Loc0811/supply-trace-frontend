@@ -45,9 +45,9 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | Endpoint | Kiểu trả về & tên cột chính xác |
 |---|---|
 | `GET /api/v1/auth/me` | `{ user, systemRoles, company, bundles, workspaces: [{ id, name, workspace_company_id }] }` |
-| `GET /api/v1/access/permissions` | `Array<{ code, scope, description }>` |
+| `GET /api/v1/access/permissions` | `Array<{ code, scope, description, bundle_code?: 'SUPPLY' \| 'TRANSPORT' \| 'DISTRIBUTION' \| null }>`; `bundle_code` vắng/null là quyền không phụ thuộc gói |
 | `GET /api/v1/companies/{companyId}/bundles` | `Array<{ code, name, enabled }>` |
-| `GET /api/v1/companies/{companyId}/members` | `PageResponse<{ id, user_id, status, joined_at, left_at, email, full_name }>` |
+| `GET /api/v1/companies/{companyId}/members` | `PageResponse<{ id, user_id, status, joined_at, left_at, email, full_name, roles: Array<{ id, name, status, is_system_default }> }>`; `roles` rỗng khi chưa gán vai trò, gồm cả vai trò `INACTIVE` đang được gán |
 | `GET /api/v1/companies/{companyId}/join-requests` | `PageResponse<{ id, user_id, message, status, created_at, reviewed_by, reviewed_at, full_name }>` |
 | `GET /api/v1/workspaces` | `PageResponse<{ id, name, description, status, owner_company_id }>` |
 | `GET /api/v1/workspaces/{workspaceId}/companies` | `PageResponse<{ id, company_id, name, status, joined_at, left_at }>` (`id` là `workspaceCompanyId`) |
@@ -68,7 +68,7 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `POST /api/v1/auth/refresh` | `{ refreshToken }` | `200 Tokens` | Refresh rotation; tái sử dụng token cũ kích hoạt thu hồi cả gia đình phiên |
 | `POST /api/v1/auth/logout` | `{ allDevices: boolean }` | `204` | Ngắt cả phiên WebSocket tương ứng |
 | `GET /api/v1/auth/me` | — | `200 ActorContext` | `company` có thể `null`; khi có gồm `{ companyId, membershipId, owner }` |
-| `GET /api/v1/access/permissions` | — | `200 List` | Danh mục định nghĩa quyền (`SYSTEM`/`COMPANY`/`WORKSPACE`), **không phải** tập quyền hiệu lực của user |
+| `GET /api/v1/access/permissions` | — | `200 List` | Danh mục định nghĩa quyền (`SYSTEM`/`COMPANY`/`WORKSPACE`), **không phải** tập quyền hiệu lực của user; có `bundle_code?: BundleCode \| null` để xác định gói phụ thuộc |
 | `GET /api/v1/companies/{companyId}/roles` | `?page&size` | `200 PageResponse<RoleView>` | `RoleView: { id, name, status, systemDefault, permissions }` |
 | `POST /api/v1/companies/{companyId}/roles` | `{ name }` | `201 RoleView` | Yêu cầu `COMPANY:role.manage` |
 | `PATCH /api/v1/companies/{companyId}/roles/{roleId}` | `{ name?, status? }` | `200 RoleView` | `status: ACTIVE \| INACTIVE`; role mặc định không sửa được |
@@ -89,9 +89,9 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `PATCH /api/v1/companies/{companyId}` | `{ name?, taxCode? }` | `200 CompanyView` | Đổi tên kích hoạt xóa cache Public QR (6.2) |
 | `POST /api/v1/companies/{companyId}/join-requests` | `{ message? }` | `201 { id, status }` | Người ngoài gửi bằng `companyId` (UUID) |
 | `GET /api/v1/companies/{companyId}/join-requests` | `?page&size` | `200 PageResponse` | Trả `snake_case`; dành cho `COMPANY:member.manage` |
-| `POST /api/v1/companies/{companyId}/join-requests/{requestId}/approve` | — | `204` | — |
+| `POST /api/v1/companies/{companyId}/join-requests/{requestId}/approve` | Body tùy chọn `{ roleIds?: UUID[] }` (tối đa 100) | `204` | Duyệt và gán vai trò trong cùng transaction; gán lỗi thì không duyệt/không tạo thành viên. Chỉ cần `COMPANY:member.manage` nếu bỏ body hoặc `roleIds` rỗng; gán vai trò kèm theo cần `COMPANY:role.manage` và tuân thủ giới hạn quyền của người duyệt |
 | `POST /api/v1/companies/{companyId}/join-requests/{requestId}/reject` | — | `204` | — |
-| `GET /api/v1/companies/{companyId}/members` | `?page&size` | `200 PageResponse` | Trả `snake_case` |
+| `GET /api/v1/companies/{companyId}/members` | `?page&size` | `200 PageResponse` | Trả `snake_case`, gồm `roles: [{ id, name, status: ACTIVE \| INACTIVE, is_system_default }]` để hiển thị và chọn sẵn vai trò khi sửa; không cần `role.manage` ngoài quyền `member.manage` của endpoint |
 | `POST /api/v1/companies/{companyId}/members/{membershipId}/suspend` | — | `204` | Ngắt ngay WebSocket của nhân viên bị khóa |
 | `POST /api/v1/companies/{companyId}/members/{membershipId}/reactivate` | — | `204` | — |
 | `POST /api/v1/companies/{companyId}/leave` | — | `204` | Chủ công ty bị chặn khi chưa chuyển chủ sở hữu |

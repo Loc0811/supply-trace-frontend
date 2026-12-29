@@ -12,6 +12,7 @@ import { companyError } from '../api/company.errors';
 import type { CompanyJoinRequest } from '../types';
 import { CompanyQueryError } from './CompanyQueryError';
 import { CompanyStatus } from './CompanyStatus';
+import { MemberRoleAssignment } from './MemberRoleAssignment';
 
 export function JoinRequestList({ companyId }: { companyId: string }) {
   const [page, setPage] = useState(0);
@@ -19,10 +20,10 @@ export function JoinRequestList({ companyId }: { companyId: string }) {
   const query = useCompanyRequests(companyId, page);
   const mutation = useCompanyMutation(companyId);
   const confirm = () => {
-    if (!selected || mutation.isPending) return;
+    if (!selected || selected.approve || mutation.isPending) return;
     const version = getSessionVersion();
-    mutation.mutate({ type: 'review', id: selected.request.id, approve: selected.approve }, {
-      onSuccess: (current) => { if (current) useUiStore.getState().toastSuccess(`Đã ${selected.approve ? 'chấp nhận' : 'từ chối'} yêu cầu gia nhập.`); },
+    mutation.mutate({ type: 'review', id: selected.request.id, approve: false }, {
+      onSuccess: (current) => { if (current) useUiStore.getState().toastSuccess('Đã từ chối yêu cầu gia nhập.'); },
       onError: (error) => { if (version === getSessionVersion()) useUiStore.getState().toastError(companyError(error, 'Chưa thể xử lý yêu cầu. Vui lòng thử lại.')); },
       onSettled: () => setSelected(null),
     });
@@ -36,16 +37,17 @@ export function JoinRequestList({ companyId }: { companyId: string }) {
         <CompanyStatus status={request.status} />
         <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-on-surface-variant">{request.message || 'Không có lời nhắn.'}</p>
         {request.status === 'PENDING' && <div className="mt-4 flex flex-wrap gap-2">
-          <Button disabled={mutation.isPending} onClick={() => { mutation.reset(); setSelected({ request, approve: true }); }} aria-label={`Chấp nhận ${request.full_name}`}>Chấp nhận</Button>
+          <Button disabled={mutation.isPending} onClick={() => { mutation.reset(); setSelected({ request, approve: true }); }} aria-label={`Xét duyệt ${request.full_name}`}>Xét duyệt</Button>
           <Button variant="secondary" disabled={mutation.isPending} onClick={() => { mutation.reset(); setSelected({ request, approve: false }); }} aria-label={`Từ chối ${request.full_name}`}>Từ chối</Button>
         </div>}
         {request.reviewed_at && <p className="mt-3 text-xs text-on-surface-variant">Đã xử lý: {formatDateTime(request.reviewed_at)}</p>}
       </li>)}</ul> : <p role="status" className="py-8 text-sm text-on-surface-variant">Chưa có yêu cầu gia nhập trong trang này.</p>}
       <Pagination page={page} totalPages={query.data?.totalPages ?? 0} onPageChange={setPage} />
     </>}
-    <ConfirmModal isOpen={Boolean(selected)} title={selected?.approve ? 'Chấp nhận yêu cầu gia nhập?' : 'Từ chối yêu cầu gia nhập?'}
-      description={selected ? `${selected.request.full_name}: ${selected.approve ? 'thêm người này vào danh sách nhân viên công ty. Vai trò sẽ được cấp riêng sau khi gia nhập.' : 'yêu cầu này sẽ được đánh dấu đã từ chối.'}` : ''}
-      confirmLabel={selected?.approve ? 'Chấp nhận' : 'Từ chối'} variant={selected?.approve ? 'primary' : 'danger'} isPending={mutation.isPending}
+    <ConfirmModal isOpen={Boolean(selected && !selected.approve)} title="Từ chối yêu cầu gia nhập?"
+      description={selected ? `${selected.request.full_name}: yêu cầu này sẽ được đánh dấu đã từ chối.` : ''}
+      confirmLabel="Từ chối" variant="danger" isPending={mutation.isPending}
       onConfirm={confirm} onClose={() => setSelected(null)} />
+    {selected?.approve && <MemberRoleAssignment key={selected.request.id} companyId={companyId} request={selected.request} onClose={() => setSelected(null)} onReject={() => setSelected({ ...selected, approve: false })} />}
   </section>;
 }
