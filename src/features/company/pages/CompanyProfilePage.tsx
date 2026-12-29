@@ -9,6 +9,7 @@ import { useCompanyQuery } from '../api/company.queries';
 import { CompanyProfileForm } from '../components/CompanyProfileForm';
 import { CompanyQueryError } from '../components/CompanyQueryError';
 import { CompanyStatus } from '../components/CompanyStatus';
+import { JoinRequestList } from '../components/JoinRequestList';
 
 export function CompanyProfilePage() {
   const actor = useAuthStore((state) => state.actor);
@@ -29,6 +30,7 @@ export function CompanyProfilePage() {
       </div>
     </section>
     <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <JoinRequestList key={`${companyId}-requests`} companyId={companyId} />
     </div>
     {editing && <CompanyProfileForm key={`${companyId}-profile`} company={company} onClose={() => setEditing(false)} />}
   </div>;
