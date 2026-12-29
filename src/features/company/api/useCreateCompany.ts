@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createIdempotencyKey } from '@core/api/idempotency';
 import { getSessionVersion } from '@core/api/tokens';
 import { parseApiError } from '@core/api/problem';
+import { useUiStore } from '@core/ui/ui.store';
 import { companyApi } from './company.api';
 import { useCompanyContext } from './useCompanyContext';
 import type { CompanyView, CreateCompanyPayload } from '../types';
@@ -44,7 +45,8 @@ export function useCreateCompany() {
         : problem.status === 422 ? 'Chưa thể tạo công ty với thông tin này. Vui lòng kiểm tra lại.'
         : problem.status === 429 ? `Bạn gửi yêu cầu quá nhanh. Vui lòng thử lại${problem.retryAfterSeconds ? ` sau ${problem.retryAfterSeconds} giây` : ' sau ít phút'}.`
         : 'Chưa thể tạo công ty. Kiểm tra kết nối và thử lại.';
-      form.setError('root.server', { message });
+      if (!company && problem.status === 400) form.setError('root.server', { message });
+      else useUiStore.getState().toastError(message);
     } finally { lock.current = false; }
   });
   return { form, onSubmit, created };

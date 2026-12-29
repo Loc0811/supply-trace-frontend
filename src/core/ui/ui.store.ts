@@ -26,6 +26,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   toasts: [],
 
   addToast: (toast) => {
+    if (toast.type === 'error' && get().toasts.some((item) => item.type === toast.type && item.title === toast.title && item.message === toast.message)) return;
     const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const next: Toast = { id, duration: 4000, ...toast };
     set((state) => ({ toasts: [...state.toasts, next] }));

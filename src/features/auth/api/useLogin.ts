@@ -8,6 +8,7 @@ import { authApi } from '@core/auth/auth.api';
 import { useAuthStore } from '@core/auth/auth.store';
 import { AUTH_ME_QUERY_KEY } from '@core/auth/useBootstrapAuth';
 import { parseApiError } from '@core/api/problem';
+import { useUiStore } from '@core/ui/ui.store';
 import { loginSchema } from '../auth.schema';
 import type { LoginPayload } from '../types';
 
@@ -71,7 +72,8 @@ export function useLogin() {
         : problem.status >= 500 ? 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau.'
         : Object.keys(problem.fieldErrors).length ? 'Vui lòng kiểm tra lại các thông tin bên dưới.'
         : problem.detail;
-      form.setError('root.server', { type: 'server', message });
+      if (!credentialsAccepted && problem.status === 400) form.setError('root.server', { type: 'server', message });
+      else useUiStore.getState().toastError(message);
     } finally {
       submitting.current = false;
     }

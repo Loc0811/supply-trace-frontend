@@ -7,6 +7,7 @@ import { authApi } from '@core/auth/auth.api';
 import { useAuthStore } from '@core/auth/auth.store';
 import { AUTH_ME_QUERY_KEY } from '@core/auth/useBootstrapAuth';
 import { parseApiError } from '@core/api/problem';
+import { useUiStore } from '@core/ui/ui.store';
 import { registerSchema } from '../auth.schema';
 import type { RegisterPayload } from '../types';
 
@@ -57,7 +58,7 @@ export function useRegister() {
       }
       const problem = parseApiError(error);
       for (const field of ['fullName', 'email', 'password'] as const) {
-        const message = field === 'email' && problem.status === 409 ? 'Email này đã được sử dụng.' : problem.fieldErrors[field];
+        const message = problem.fieldErrors[field];
         if (message) form.setError(field, { type: 'server', message });
       }
       const message = problem.status === 409 ? 'Email này đã được sử dụng. Vui lòng đăng nhập hoặc dùng email khác.'
@@ -66,7 +67,8 @@ export function useRegister() {
         : problem.status >= 500 ? 'Máy chủ đang gặp sự cố. Vui lòng thử lại sau.'
         : problem.status === 0 ? 'Không thể kết nối tới máy chủ. Kiểm tra lại kết nối mạng.'
         : 'Chưa thể tạo tài khoản. Vui lòng thử lại sau.';
-      form.setError('root.server', { type: 'server', message });
+      if (problem.status === 400) form.setError('root.server', { type: 'server', message });
+      else useUiStore.getState().toastError(message);
     } finally {
       submitting.current = false;
     }

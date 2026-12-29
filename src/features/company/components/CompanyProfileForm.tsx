@@ -29,11 +29,10 @@ export function CompanyProfileForm({ company, onClose }: { company: CompanyView;
     return () => { if (dialog.open) dialog.close(); if (previous?.isConnected) previous.focus(); };
   }, []);
   const submit = form.handleSubmit(async (payload) => {
-    form.clearErrors('root');
     const taxCode = payload.taxCode?.trim() || undefined;
     const profileChanged = !forbidden && (payload.name !== company.name || Boolean(taxCode && taxCode !== company.taxCode));
     if (bundleChanges.length && bundles.isError) {
-      form.setError('root.server', { message: 'Chưa thể kiểm tra trạng thái gói chức năng. Vui lòng tải lại các gói trước khi lưu.' });
+      useUiStore.getState().toastError('Chưa thể kiểm tra trạng thái gói chức năng. Vui lòng tải lại các gói trước khi lưu.');
       return;
     }
     const version = getSessionVersion();
@@ -65,15 +64,16 @@ export function CompanyProfileForm({ company, onClose }: { company: CompanyView;
       if (problem.fieldErrors.name) form.setError('name', { message: 'Tên công ty không hợp lệ. Vui lòng kiểm tra lại.' });
       if (problem.fieldErrors.taxCode) form.setError('taxCode', { message: 'Mã số thuế không hợp lệ hoặc đã được sử dụng.' });
       const message = companyError(error, 'Chưa thể lưu thay đổi công ty. Vui lòng thử lại.');
-      form.setError('root.server', { message: saved ? `Đã lưu một phần thay đổi. ${message} Các thay đổi còn lại chưa được lưu.` : message });
+      if (saved || !savingProfile || !(problem.fieldErrors.name || problem.fieldErrors.taxCode)) {
+        useUiStore.getState().toastError(saved ? `Đã lưu một phần thay đổi. ${message} Các thay đổi còn lại chưa được lưu.` : message);
+      }
     }
   });
   return <dialog ref={dialogRef} aria-labelledby="company-edit-title" onCancel={(event) => { event.preventDefault(); if (!isSubmitting) onClose(); }}
     className="m-auto max-h-[calc(100dvh-32px)] w-[min(784px,calc(100vw-32px))] max-w-none overflow-y-auto rounded-md border border-outline-variant bg-surface-container-low p-6 text-on-surface backdrop:bg-inverse-surface/70 sm:p-8">
     <div className="mb-7 flex items-center justify-between gap-4"><h2 id="company-edit-title" className="text-2xl font-bold">Chỉnh sửa công ty</h2><button type="button" aria-label="Đóng chỉnh sửa công ty" disabled={isSubmitting} onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-surface"><X size={20} aria-hidden="true" /></button></div>
     <form id="company-profile-form" onSubmit={submit} noValidate aria-busy={isSubmitting}>
-      {errors.root?.server && <p role="alert" className="mb-5 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-error">{errors.root.server.message}</p>}
-      {forbidden && <p role="status" className="mb-5 text-sm text-on-surface-variant">Bạn không có quyền sửa tên hoặc mã số thuế. Bạn vẫn có thể lưu các gói chức năng đã chọn.</p>}
+      {forbidden && <p role="status" className="mb-5 text-sm text-on-surface-variant">Bạn không có quyền sửa tên hoặc mã số thuế. Bạn vẫn có thể lưu gói chức năng nếu có quyền quản lý gói.</p>}
       <fieldset disabled={isSubmitting || forbidden} className="grid min-w-0 gap-5 border-0 p-0 sm:grid-cols-[1.3fr_1fr]">
         <Input {...register('name', { setValueAs: (value: string) => value.trim(), required: 'Vui lòng nhập tên công ty.', maxLength: { value: 250, message: 'Tên công ty tối đa 250 ký tự.' } })} label="Tên công ty" required error={errors.name?.message} />
         <Input {...register('taxCode', { setValueAs: (value: string) => value.trim(), maxLength: { value: 30, message: 'Mã số thuế tối đa 30 ký tự.' } })} label="Mã số thuế" hint={company.taxCode ? 'Để trống để giữ mã số thuế hiện tại.' : undefined} error={errors.taxCode?.message} />
@@ -81,7 +81,7 @@ export function CompanyProfileForm({ company, onClose }: { company: CompanyView;
     </form>
     <div className="my-8"><BundleSettings bundles={bundles.data} draft={bundleDraft} loading={bundles.isPending} error={bundles.error}
       disabled={isSubmitting || bundles.isFetching} onRetry={() => void bundles.refetch()}
-      onChange={(code, enabled) => { setBundleDraft((current) => ({ ...current, [code]: enabled })); form.clearErrors('root'); }} /></div>
+      onChange={(code, enabled) => setBundleDraft((current) => ({ ...current, [code]: enabled }))} /></div>
     <div className="flex flex-wrap justify-between gap-3 border-t border-outline-variant pt-6">
       <Button variant="secondary" disabled={isSubmitting} onClick={onClose}>Đóng</Button>
       <Button type="submit" form="company-profile-form" loading={isSubmitting} disabled={(forbidden && !bundleChanges.length) || bundles.isPending || bundles.isFetching}>Lưu thay đổi</Button>

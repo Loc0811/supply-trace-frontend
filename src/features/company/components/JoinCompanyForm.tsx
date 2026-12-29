@@ -5,6 +5,7 @@ import { CheckCircle2 } from 'lucide-react';
 import { getSessionVersion } from '@core/api/tokens';
 import { parseApiError } from '@core/api/problem';
 import { useAuthStore } from '@core/auth/auth.store';
+import { useUiStore } from '@core/ui/ui.store';
 import { Button } from '@shared/components/Button';
 import { FormField } from '@shared/components/FormField';
 import { Input } from '@shared/components/Input';
@@ -35,6 +36,7 @@ export function JoinCompanyForm() {
   const [pending, setPending] = useState(() => readPendingRequest(storageKey));
   const [checking, setChecking] = useState(false);
   const [notice, setNotice] = useState('');
+  const [canCheck, setCanCheck] = useState(false);
   const lock = useRef(false);
   const refreshContext = useCompanyContext();
   const form = useForm<JoinCompanyPayload>({ defaultValues: { companyId: '', message: '' }, mode: 'onTouched' });
@@ -43,6 +45,7 @@ export function JoinCompanyForm() {
     if (lock.current) return;
     lock.current = true;
     form.clearErrors('root');
+    setCanCheck(false);
     const version = getSessionVersion();
     try {
       const result = await companyApi.join({ companyId: values.companyId, message: values.message?.trim() || undefined });
@@ -53,15 +56,18 @@ export function JoinCompanyForm() {
     } catch (error) {
       if (version !== getSessionVersion()) return;
       const problem = parseApiError(error);
-      if (problem.fieldErrors.message) form.setError('message', { type: 'server', message: problem.fieldErrors.message });
-      if (problem.status === 404) form.setError('companyId', { type: 'server', message: 'Không tìm thấy công ty có mã này.' }, { shouldFocus: true });
+      for (const field of ['companyId', 'message'] as const) {
+        if (problem.fieldErrors[field]) form.setError(field, { type: 'server', message: problem.fieldErrors[field] }, { shouldFocus: true });
+      }
       const message = problem.status === 409 ? 'Yêu cầu có thể đã được gửi hoặc tài khoản đã thuộc công ty. Hãy kiểm tra lại trạng thái trước khi gửi tiếp.'
         : problem.status === 422 ? 'Công ty chưa thể tiếp nhận yêu cầu gia nhập.'
         : problem.status === 400 ? 'Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.'
         : problem.status === 404 ? 'Không tìm thấy công ty. Vui lòng kiểm tra mã công ty.'
         : problem.status === 429 ? 'Bạn gửi yêu cầu quá nhanh. Vui lòng thử lại sau ít phút.'
         : 'Chưa thể gửi yêu cầu. Kiểm tra kết nối và thử lại.';
-      form.setError('root.server', { message });
+      if (problem.status === 400) form.setError('root.server', { message });
+      else useUiStore.getState().toastError(message);
+      setCanCheck(problem.status === 409 || problem.status === 0 || problem.status >= 500);
     } finally { lock.current = false; }
   });
   const check = async () => {
@@ -75,7 +81,7 @@ export function JoinCompanyForm() {
         setNotice('Chưa ghi nhận bạn là thành viên công ty. Yêu cầu có thể vẫn đang chờ xét duyệt.');
       }
     } catch {
-      setNotice('Chưa thể kiểm tra trạng thái. Vui lòng thử lại.');
+      useUiStore.getState().toastError('Chưa thể kiểm tra trạng thái. Vui lòng thử lại.');
     } finally {
       setChecking(false);
     }
@@ -85,6 +91,7 @@ export function JoinCompanyForm() {
     try { sessionStorage.removeItem(storageKey); } catch { /* Allow entering another company even when storage is unavailable. */ }
     form.reset();
     setNotice('');
+    setCanCheck(false);
     setPending(null);
   };
 
@@ -114,7 +121,7 @@ export function JoinCompanyForm() {
         <Button type="submit" loading={isSubmitting} className="self-start">Gửi yêu cầu gia nhập</Button>
       </fieldset>
     </form>
-    {errors.root?.server && <Button variant="secondary" className="mt-3" loading={checking} onClick={() => void check()}>Kiểm tra lại trạng thái</Button>}
+    {canCheck && <Button variant="secondary" className="mt-3" loading={checking} onClick={() => void check()}>Kiểm tra lại trạng thái</Button>}
     {notice && <p role="status" className="mt-4 text-sm">{notice}</p>}
   </section>;
 }

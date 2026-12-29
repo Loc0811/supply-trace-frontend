@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { getSessionVersion } from '@core/api/tokens';
 import { useUiStore } from '@core/ui/ui.store';
 import { Button } from '@shared/components/Button';
 import { ConfirmModal } from '@shared/components/ConfirmModal';
@@ -19,14 +20,15 @@ export function JoinRequestList({ companyId }: { companyId: string }) {
   const mutation = useCompanyMutation(companyId);
   const confirm = () => {
     if (!selected || mutation.isPending) return;
+    const version = getSessionVersion();
     mutation.mutate({ type: 'review', id: selected.request.id, approve: selected.approve }, {
       onSuccess: (current) => { if (current) useUiStore.getState().toastSuccess(`Đã ${selected.approve ? 'chấp nhận' : 'từ chối'} yêu cầu gia nhập.`); },
+      onError: (error) => { if (version === getSessionVersion()) useUiStore.getState().toastError(companyError(error, 'Chưa thể xử lý yêu cầu. Vui lòng thử lại.')); },
       onSettled: () => setSelected(null),
     });
   };
   return <section className="min-w-0 rounded-md border border-outline-variant bg-surface-container-low p-4 sm:p-6" aria-labelledby="company-requests-title">
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 id="company-requests-title" className="text-xl font-bold">Yêu cầu gia nhập</h2>{query.data && <span className="text-sm text-on-surface-variant">{query.data.totalElements} yêu cầu</span>}</div>
-    {mutation.error && <p role="alert" className="mb-4 text-sm text-error">{companyError(mutation.error, 'Chưa thể xử lý yêu cầu. Vui lòng thử lại.')}</p>}
     {query.isPending || query.isFetching ? <LoadingSpinner label="Đang tải yêu cầu..." /> : query.isError ? <CompanyQueryError error={query.error} onRetry={() => void query.refetch()} /> : <>
       {query.data?.content.length ? <ul className="divide-y divide-outline-variant">{query.data.content.map((request) => <li key={request.id} className="py-5 first:pt-0">
         <p className="break-words font-semibold">{request.full_name}</p>

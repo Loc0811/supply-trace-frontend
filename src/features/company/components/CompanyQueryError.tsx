@@ -1,10 +1,12 @@
 import { Button } from '@shared/components/Button';
+import { useEffect } from 'react';
 import { parseApiError } from '@core/api/problem';
+import { useUiStore } from '@core/ui/ui.store';
 import { companyError } from '../api/company.errors';
 
 export function CompanyQueryError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  return <div role="alert" className="rounded-md border border-outline-variant bg-surface-container-low p-5 text-sm">
-    <p className="text-error">{companyError(error)}</p>
-    {parseApiError(error).status !== 403 && <Button variant="secondary" className="mt-3" onClick={onRetry}>Thử lại</Button>}
-  </div>;
+  useEffect(() => { useUiStore.getState().toastError(companyError(error)); }, [error]);
+  return parseApiError(error).status === 403
+    ? <p role="status" className="text-sm text-on-surface-variant">Bạn không có quyền xem mục này.</p>
+    : <Button variant="secondary" onClick={onRetry}>Thử lại</Button>;
 }
