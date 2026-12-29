@@ -67,7 +67,9 @@ export function AppRouter({ isBootstrapping, isRetryingSession, sessionError, re
       <Route element={<AuthGuard isLoading={isBootstrapping} redirectTo="/login" />}>
         {/* Onboarding when user does not belong to any ACTIVE company */}
         <Route element={<OnboardingGuard />}>
-          <Route path="/onboarding/company" element={<CompanyOnboardingPage />} />
+          <Route element={<AppLayout />}>
+            <Route path="/onboarding/company" element={<CompanyOnboardingPage />} />
+          </Route>
         </Route>
 
         {/* Authenticated Workspace / Company App Shell */}
@@ -78,6 +80,7 @@ export function AppRouter({ isBootstrapping, isRetryingSession, sessionError, re
               <Route index element={<Navigate to="dashboard" replace />} />
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="company" element={<CompanyProfilePage />} />
+              <Route path="company/find" element={<CompanyOnboardingPage />} />
               <Route path="members" element={<CompanyMembersRolesPage />} />
               <Route path="workspaces" element={<WorkspaceListPage />} />
               <Route path="locations" element={<LocationsPage />} />

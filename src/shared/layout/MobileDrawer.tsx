@@ -10,9 +10,10 @@ interface MobileDrawerProps {
   onClose: () => void;
   activeWorkspace: WorkspaceSummary | null;
   activeWorkspaceId: UUID | null;
+  companyName: string;
 }
 
-export function MobileDrawer({ isOpen, onClose, activeWorkspace, activeWorkspaceId }: MobileDrawerProps) {
+export function MobileDrawer({ isOpen, onClose, activeWorkspace, activeWorkspaceId, companyName }: MobileDrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -40,7 +41,7 @@ export function MobileDrawer({ isOpen, onClose, activeWorkspace, activeWorkspace
     className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[min(300px,90vw)] max-w-none border-0 bg-inverse-surface p-0 text-sidebar-text backdrop:bg-inverse-surface/60">
     <div className="flex h-full min-h-0 flex-col">
       <button autoFocus type="button" onClick={onClose} className="absolute right-2 top-4 z-10 grid size-11 place-items-center rounded-md hover:bg-sidebar-hover" aria-label="Đóng menu"><X size={20} /></button>
-      <NavigationDrawer activeWorkspace={activeWorkspace} activeWorkspaceId={activeWorkspaceId} onNavigate={onClose} />
+      <NavigationDrawer activeWorkspace={activeWorkspace} activeWorkspaceId={activeWorkspaceId} companyName={companyName} onNavigate={onClose} />
     </div>
   </dialog>;
 }

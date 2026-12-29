@@ -14,6 +14,7 @@ export function GuestGuard() {
 
 export function OnboardingGuard() {
   const actor = useAuthStore((state) => state.actor);
+  if (!actor) return <LoadingSpinner fullScreen label="Đang tải thông tin tài khoản..." />;
   return actor?.company ? <Navigate to="/home/dashboard" replace /> : <Outlet />;
 }
 

@@ -1,10 +1,10 @@
 import { FeaturePlaceholder } from '@shared/components/FeaturePlaceholder';
-import { AuthSessionBar } from '@core/auth/AuthSessionBar';
+
 
 export function CompanyOnboardingPage() {
   return (
     <div className="min-h-svh bg-surface">
-      <AuthSessionBar />
+
       <div className="mx-auto max-w-4xl p-6">
       <FeaturePlaceholder
         title="Bắt đầu với Công ty"

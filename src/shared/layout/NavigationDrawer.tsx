@@ -1,285 +1,116 @@
-import React from 'react';
-import {
-  Bell,
-  Box,
-  Boxes,
-  Building2,
-  ClipboardList,
-  FileCheck2,
-  KeyRound,
-  LayoutDashboard,
-  MapPin,
-  Package,
-  PackageCheck,
-  QrCode,
-  Route,
-  ScrollText,
-  ShieldAlert,
-  ShieldCheck,
-  Sprout,
-  Truck,
-  Users,
-} from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { ShowForBundle, ShowForSystemAdmin } from '@core/guards/Guards';
+import { useEffect, useId, useState, type ElementType, type ReactNode } from 'react';
+import { Box, Building2, CalendarDays, ChevronDown, LayoutDashboard, ShieldCheck, Truck } from 'lucide-react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { useAuthStore } from '@core/auth/auth.store';
 import type { WorkspaceSummary } from '@core/auth/auth.types';
 import type { UUID } from '@shared/types/common';
-import { useAuthStore } from '@core/auth/auth.store';
+import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 
 interface NavigationDrawerProps {
   activeWorkspace: WorkspaceSummary | null;
   activeWorkspaceId: UUID | null;
+  companyName: string;
   onNavigate?: () => void;
 }
 
-interface NavItemProps {
-  icon: React.ElementType;
-  label: string;
-  path: string;
-  current: string;
-  onNavigate?: () => void;
+function MenuLink({ to, children, onNavigate }: { to: string; children: ReactNode; onNavigate?: () => void }) {
+  return <NavLink to={to} end={to === '/home/company'} onClick={onNavigate} className={({ isActive }) => [
+    'flex min-h-[38px] items-center rounded-[5px] px-3 text-sm leading-5 transition-colors',
+    isActive ? 'bg-primary-container font-bold text-on-surface' : 'text-sidebar-text hover:bg-sidebar-hover',
+  ].join(' ')}>{children}</NavLink>;
 }
 
-function NavItem({ icon: Icon, label, path, current, onNavigate }: NavItemProps) {
-  const navigate = useNavigate();
-  const isActive = current === path || current.startsWith(`${path}/`);
-
-  return (
-    <button
-      type="button"
-      aria-current={isActive ? 'page' : undefined}
-      onClick={() => {
-        navigate(path);
-        onNavigate?.();
-      }}
-      className={`w-full flex min-h-11 items-center gap-2.5 py-2 px-3 rounded-md text-sm transition-colors text-left ${
-        isActive
-          ? 'text-on-surface font-bold bg-primary-container'
-          : 'text-sidebar-text hover:bg-sidebar-hover'
-      }`}
-    >
-      <Icon size={18} className="shrink-0" />
-      <span className="truncate">{label}</span>
+function MenuGroup({ label, icon: Icon, active, open, onToggle, children }: {
+  label: string; icon: ElementType; active: boolean; open: boolean; onToggle: () => void; children: ReactNode;
+}) {
+  const id = useId();
+  return <div>
+    <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle}
+      className={`flex min-h-11 w-full items-center rounded-[5px] px-3 text-left text-sm transition-colors hover:bg-sidebar-hover ${active ? 'font-bold text-primary' : 'text-sidebar-text'}`}>
+      <Icon size={20} strokeWidth={1.6} className="mr-3 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1 whitespace-nowrap">{label}</span>
+      <ChevronDown size={12} aria-hidden="true" className={`ml-1.5 shrink-0 transition-transform ${open ? '' : '-rotate-90'}`} />
     </button>
-  );
+    <div id={id} hidden={!open}>
+      <div className="mb-1 ml-6 mt-1.5 flex flex-col gap-0.5 border-l border-sidebar-border pl-[11px]">{children}</div>
+    </div>
+  </div>;
 }
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="text-[11px] font-bold uppercase tracking-wider text-sidebar-muted px-3 pt-5 pb-2">
-      {children}
-    </p>
-  );
-}
-
-export function NavigationDrawer({
-  activeWorkspace,
-  activeWorkspaceId,
-  onNavigate,
-}: NavigationDrawerProps) {
-  const location = useLocation();
-  const navigate = useNavigate();
+export function NavigationDrawer({ activeWorkspace, activeWorkspaceId, companyName, onNavigate }: NavigationDrawerProps) {
+  const { pathname } = useLocation();
   const actor = useAuthStore((state) => state.actor);
-  const isHome = location.pathname.startsWith('/home');
-  const isAdmin = location.pathname.startsWith('/admin');
+  const hasCompany = Boolean(actor?.company);
+  const findCompanyPath = hasCompany ? '/home/company/find' : '/onboarding/company';
+  const supply = actor?.bundles.includes('SUPPLY');
+  const transport = actor?.bundles.includes('TRANSPORT');
+  const logistics = Boolean(actor?.bundles.length);
+  const admin = actor?.systemRoles.includes('SYSTEM_ADMIN');
+  const activeGroup = pathname.startsWith('/onboarding/company') ? 'company' : pathname.startsWith('/admin') ? 'admin'
+    : pathname.startsWith('/workspaces/') || pathname === '/home/workspaces' ? 'workspace'
+    : pathname === '/home/transport/market' ? 'market'
+    : pathname.startsWith('/home/') && !['/home/dashboard', '/home/notifications'].includes(pathname) ? 'company' : null;
+  const [expanded, setExpanded] = useState<string | null>(activeGroup);
+  useEffect(() => { setExpanded(activeGroup); }, [activeGroup, pathname]);
+  const toggle = (group: string) => setExpanded((current) => current === group ? null : group);
+  const workspaceBase = activeWorkspaceId ? `/workspaces/${activeWorkspaceId}` : null;
 
-  return (
-    <div className="flex h-full min-h-0 flex-col bg-inverse-surface p-3 text-sidebar-text">
-      <div className="flex h-[60px] shrink-0 items-center gap-3 px-2 text-xl font-bold text-white"><Box className="text-primary" size={26} />Supply Trace</div>
-      <div className="my-3 rounded-md bg-sidebar-hover p-3 lg:hidden">
-        <label htmlFor={onNavigate ? 'mobile-context' : 'desktop-context'} className="mb-2 block text-xs text-sidebar-muted">Chuyển không gian</label>
-        <select id={onNavigate ? 'mobile-context' : 'desktop-context'} aria-label="Chuyển không gian" value={activeWorkspaceId ?? (isAdmin ? '/admin/companies' : '/home/dashboard')}
-          onChange={(event) => { navigate(event.target.value.startsWith('/') ? event.target.value : `/workspaces/${event.target.value}/overview`); onNavigate?.(); }}
-          className="min-h-11 w-full min-w-0 rounded-md border border-sidebar-border bg-inverse-surface px-2 text-sm text-sidebar-text focus-visible:outline-2 focus-visible:outline-primary">
-          <option value="/home/dashboard">Home · Công ty</option>
-          {actor?.workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
-          {actor?.systemRoles.includes('SYSTEM_ADMIN') && <option value="/admin/companies">Quản trị hệ thống</option>}
-        </select>
-      </div>
-      <div className="mb-3 px-2">
-        <p className="text-sidebar-muted text-[11px] font-bold uppercase tracking-widest">
-          {isAdmin ? 'System Admin' : isHome ? 'Công ty' : 'Workspace'}
-        </p>
-        {!isHome && !isAdmin && activeWorkspace && (
-          <div className="flex items-center gap-1.5 mt-1">
-            <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
-            <span className="text-sidebar-text font-bold text-sm truncate">
-              {activeWorkspace.name}
-            </span>
-          </div>
-        )}
-      </div>
+  return <div className="flex h-full min-h-0 flex-col bg-inverse-surface font-inter text-sidebar-text">
+    <Link to={hasCompany ? '/home/dashboard' : '/onboarding/company'} onClick={onNavigate} className="flex h-20 shrink-0 items-center gap-[18px] px-6 text-[21px] font-bold leading-[25px] text-white">
+      <Box size={22} strokeWidth={1.8} className="shrink-0 text-primary" aria-hidden="true" />Supply Trace
+    </Link>
 
-      <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-0.5">
-        {isAdmin ? (
-          <ShowForSystemAdmin>
-            <NavItem
-              path="/admin/companies"
-              label="Công ty & Người dùng"
-              icon={ShieldAlert}
-              current={location.pathname}
-              onNavigate={onNavigate}
-            />
-            <NavItem
-              path="/admin/audit-logs"
-              label="Audit Logs toàn hệ thống"
-              icon={ScrollText}
-              current={location.pathname}
-              onNavigate={onNavigate}
-            />
-            <NavItem
-              path="/admin/dlt"
-              label="Dead-Letter Replay"
-              icon={Route}
-              current={location.pathname}
-              onNavigate={onNavigate}
-            />
-          </ShowForSystemAdmin>
-        ) : isHome ? (
-          <>
-            <NavItem
-              path="/home/dashboard"
-              label="Tổng quan"
-              icon={LayoutDashboard}
-              current={location.pathname}
-              onNavigate={onNavigate}
-            />
-            <NavItem
-              path="/home/company"
-              label="Hồ sơ & Bundles"
-              icon={Building2}
-              current={location.pathname}
-              onNavigate={onNavigate}
-            />
-            <NavItem
-              path="/home/members"
-              label="Nhân sự & Phân quyền"
-              icon={Users}
-              current={location.pathname}
-              onNavigate={onNavigate}
-            />
-            <NavItem
-              path="/home/workspaces"
-              label="Danh sách Workspace"
-              icon={KeyRound}
-              current={location.pathname}
-              onNavigate={onNavigate}
-            />
-            <NavItem
-              path="/home/locations"
-              label="Địa điểm / Kho bãi"
-              icon={MapPin}
-              current={location.pathname}
-              onNavigate={onNavigate}
-            />
-            <NavItem
-              path="/home/certifications"
-              label="Chứng nhận & AI PDF"
-              icon={ShieldCheck}
-              current={location.pathname}
-              onNavigate={onNavigate}
-            />
-            <NavItem
-              path="/home/notifications"
-              label="Thông báo"
-              icon={Bell}
-              current={location.pathname}
-              onNavigate={onNavigate}
-            />
+    {hasCompany ? <WorkspaceSwitcher activeWorkspace={activeWorkspace} companyName={companyName} onNavigate={onNavigate} />
+      : <div className="mx-4 mb-[18px] mt-[11px] min-h-[65px] shrink-0 rounded-[5px] bg-sidebar-hover px-[13px] py-2.5">
+        <p className="text-[15px] font-bold leading-[18px] text-white">Chưa có công ty</p>
+        <p className="mt-2 text-xs text-sidebar-muted">Tài khoản cá nhân</p>
+      </div>}
 
-            <ShowForBundle bundles={['SUPPLY']}>
-              <SectionLabel>Sản xuất (Supply)</SectionLabel>
-              <NavItem
-                path="/home/supplier/products"
-                label="Sản phẩm nhà cung cấp"
-                icon={Package}
-                current={location.pathname}
-                onNavigate={onNavigate}
-              />
-              <NavItem
-                path="/home/supplier/production"
-                label="Chu kỳ & Nhật ký SX"
-                icon={Sprout}
-                current={location.pathname}
-                onNavigate={onNavigate}
-              />
-              <NavItem
-                path="/home/supplier/batches"
-                label="Chuẩn bị lô hàng"
-                icon={Boxes}
-                current={location.pathname}
-                onNavigate={onNavigate}
-              />
-            </ShowForBundle>
-
-            <ShowForBundle bundles={['SUPPLY', 'TRANSPORT', 'DISTRIBUTION']}>
-              <SectionLabel>Vận chuyển (Logistics)</SectionLabel>
-              <NavItem
-                path="/home/transport/trips"
-                label="Chuyến xe & Live GPS"
-                icon={Route}
-                current={location.pathname}
-                onNavigate={onNavigate}
-              />
-            </ShowForBundle>
-
-            <ShowForBundle bundles={['TRANSPORT']}>
-              <NavItem
-                path="/home/transport/vehicles"
-                label="Đội xe vận tải"
-                icon={Truck}
-                current={location.pathname}
-                onNavigate={onNavigate}
-              />
-              <NavItem
-                path="/home/transport/market"
-                label="Sàn đấu thầu vận tải"
-                icon={FileCheck2}
-                current={location.pathname}
-                onNavigate={onNavigate}
-              />
-            </ShowForBundle>
-          </>
-        ) : activeWorkspaceId ? (
-          <>
-            <NavItem
-              path={`/workspaces/${activeWorkspaceId}/overview`}
-              label="Thông tin & Đối tác"
-              icon={Building2}
-              current={location.pathname}
-              onNavigate={onNavigate}
-            />
-            <NavItem
-              path={`/workspaces/${activeWorkspaceId}/products`}
-              label="Sản phẩm & Mapping"
-              icon={Package}
-              current={location.pathname}
-              onNavigate={onNavigate}
-            />
-            <NavItem
-              path={`/workspaces/${activeWorkspaceId}/orders`}
-              label="Đơn cung cấp & Đấu thầu"
-              icon={ClipboardList}
-              current={location.pathname}
-              onNavigate={onNavigate}
-            />
-            <NavItem
-              path={`/workspaces/${activeWorkspaceId}/receiving`}
-              label="Nhận hàng & POD"
-              icon={PackageCheck}
-              current={location.pathname}
-              onNavigate={onNavigate}
-            />
-            <NavItem
-              path={`/workspaces/${activeWorkspaceId}/trace`}
-              label="Công bố QR truy xuất"
-              icon={QrCode}
-              current={location.pathname}
-              onNavigate={onNavigate}
-            />
-          </>
-        ) : null}
+    <p className="mb-3.5 shrink-0 px-[25px] text-[11px] font-bold leading-[13px] text-sidebar-muted">ĐIỀU HƯỚNG</p>
+    <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-3.5">
+      <div className="flex flex-col gap-1 pb-4">
+        {hasCompany ? <NavLink to="/home/dashboard" onClick={onNavigate} className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-[5px] px-3 text-sm ${isActive ? 'bg-sidebar-active font-bold text-primary' : 'text-sidebar-text hover:bg-sidebar-hover'}`}>
+          <LayoutDashboard size={20} strokeWidth={1.6} aria-hidden="true" />Tổng quan
+        </NavLink> : <button type="button" disabled className="flex min-h-11 items-center gap-3 px-3 text-left text-sm text-sidebar-muted disabled:cursor-not-allowed"><LayoutDashboard size={20} strokeWidth={1.6} aria-hidden="true" />Tổng quan</button>}
+        <MenuGroup label="Công ty" icon={Building2} active={activeGroup === 'company'} open={expanded === 'company'} onToggle={() => toggle('company')}>
+          <MenuLink to={findCompanyPath} onNavigate={onNavigate}>Tìm công ty</MenuLink>
+          {hasCompany && <>
+          <MenuLink to="/home/company" onNavigate={onNavigate}>Quản lý chung</MenuLink>
+          {supply && <>
+            <MenuLink to="/home/supplier/products" onNavigate={onNavigate}>Sản phẩm cung cấp</MenuLink>
+            <MenuLink to="/home/supplier/production" onNavigate={onNavigate}>Chu kỳ sản xuất</MenuLink>
+          </>}
+          <MenuLink to="/home/certifications" onNavigate={onNavigate}>Chứng nhận</MenuLink>
+          <MenuLink to="/home/locations" onNavigate={onNavigate}>Địa điểm</MenuLink>
+          <MenuLink to="/home/members" onNavigate={onNavigate}>Nhân sự và vai trò</MenuLink>
+          {transport && <MenuLink to="/home/transport/vehicles" onNavigate={onNavigate}>Phương tiện</MenuLink>}
+          {supply && <MenuLink to="/home/supplier/batches" onNavigate={onNavigate}>Lô cung cấp</MenuLink>}
+          {logistics && <MenuLink to="/home/transport/trips" onNavigate={onNavigate}>Chuyến công ty</MenuLink>}
+          </>}
+        </MenuGroup>
+        {hasCompany ? <MenuGroup label="Không gian làm việc" icon={CalendarDays} active={activeGroup === 'workspace'} open={expanded === 'workspace'} onToggle={() => toggle('workspace')}>
+          <MenuLink to="/home/workspaces" onNavigate={onNavigate}>Không gian của tôi</MenuLink>
+          {workspaceBase && activeWorkspace && <>
+            <MenuLink to={`${workspaceBase}/overview`} onNavigate={onNavigate}>Đối tác và phân quyền</MenuLink>
+            <MenuLink to={`${workspaceBase}/products`} onNavigate={onNavigate}>Sản phẩm và liên kết</MenuLink>
+            <MenuLink to={`${workspaceBase}/orders`} onNavigate={onNavigate}>Đơn cung cấp</MenuLink>
+            <MenuLink to={`${workspaceBase}/receiving`} onNavigate={onNavigate}>Nhập kho</MenuLink>
+            <MenuLink to={`${workspaceBase}/trace`} onNavigate={onNavigate}>Truy xuất QR</MenuLink>
+          </>}
+        </MenuGroup> : <>
+          <button type="button" disabled className="flex min-h-11 items-center gap-3 px-3 text-left text-sm text-sidebar-muted disabled:cursor-not-allowed"><CalendarDays size={20} aria-hidden="true" />Không gian làm việc</button>
+          <button type="button" disabled className="flex min-h-11 items-center gap-3 px-3 text-left text-sm text-sidebar-muted disabled:cursor-not-allowed"><Truck size={20} aria-hidden="true" />Thị trường vận tải</button>
+        </>}
+        {transport && <MenuGroup label="Thị trường vận tải" icon={Truck} active={activeGroup === 'market'} open={expanded === 'market'} onToggle={() => toggle('market')}>
+          <MenuLink to="/home/transport/market" onNavigate={onNavigate}>Chuyến mở thầu</MenuLink>
+        </MenuGroup>}
+        {admin && <MenuGroup label="Quản trị hệ thống" icon={ShieldCheck} active={activeGroup === 'admin'} open={expanded === 'admin'} onToggle={() => toggle('admin')}>
+          <MenuLink to="/admin/companies" onNavigate={onNavigate}>Công ty và tài khoản</MenuLink>
+          <MenuLink to="/admin/audit-logs" onNavigate={onNavigate}>Nhật ký hệ thống</MenuLink>
+          <MenuLink to="/admin/dlt" onNavigate={onNavigate}>Xử lý sự kiện lỗi</MenuLink>
+        </MenuGroup>}
       </div>
     </div>
-  );
+    <p className="mx-[22px] shrink-0 border-t border-sidebar-border px-1 pb-4 pt-4 text-xs leading-[15px] text-sidebar-muted">Trợ giúp và hướng dẫn</p>
+  </div>;
 }

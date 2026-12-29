@@ -8,6 +8,7 @@ interface NavbarProps { onOpenMobileMenu: () => void; mobileMenuOpen: boolean }
 
 export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
   const actor = useAuthStore((s) => s.actor);
+  const hasCompany = Boolean(actor?.company);
   const { logout, isPending } = useLogout();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -32,11 +33,11 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
   return <header className="relative z-40 flex h-[72px] shrink-0 items-center justify-between gap-2 border-b border-outline-variant bg-surface-container-low px-3 lg:px-8">
     <div className="flex min-w-0 items-center gap-3">
       <button type="button" onClick={onOpenMobileMenu} className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-surface lg:hidden" aria-label="Mở menu" aria-expanded={mobileMenuOpen} aria-controls="mobile-navigation"><Menu size={22} /></button>
-      <Link to="/home/dashboard" className="flex min-w-0 items-center gap-2 lg:hidden"><Box size={22} className="shrink-0 text-link" /><span className="truncate font-bold">Supply Trace</span></Link>
-      <p className="hidden truncate text-sm text-on-surface-variant lg:block">{workspace?.name ?? (location.pathname.startsWith('/admin') ? 'Quản trị hệ thống' : 'Công ty')} / Supply Trace</p>
+      <Link to={hasCompany ? '/home/dashboard' : '/onboarding/company'} className="flex min-w-0 items-center gap-2 lg:hidden"><Box size={22} className="shrink-0 text-link" /><span className="truncate font-bold">Supply Trace</span></Link>
+      <p className="hidden truncate text-sm text-on-surface-variant lg:block">{location.pathname.startsWith('/onboarding/company') || location.pathname === '/home/company/find' ? 'Công ty / Tìm công ty' : `${workspace?.name ?? (location.pathname.startsWith('/admin') ? 'Quản trị hệ thống' : 'Công ty')} / Supply Trace`}</p>
     </div>
     <div className="flex shrink-0 items-center gap-1 sm:gap-4">
-      <Link to="/home/notifications" className="grid size-11 place-items-center rounded-md hover:bg-surface" aria-label="Thông báo"><Bell size={20} /></Link>
+      {hasCompany && <Link to="/home/notifications" className="grid size-11 place-items-center rounded-md hover:bg-surface" aria-label="Thông báo"><Bell size={20} /></Link>}
       <div className="relative" ref={dropdownRef}>
         <button ref={triggerRef} type="button" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-controls="account-actions" aria-label="Tài khoản" className="flex min-h-11 items-center gap-3 rounded-md px-1 hover:bg-surface sm:px-2">
           <span className="grid size-9 place-items-center rounded-full bg-primary-container text-xs font-bold">{initials}</span>
