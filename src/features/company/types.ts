@@ -12,3 +12,13 @@ export interface CompanyView {
   ownerUserId: UUID;
   status: string;
 }
+
+export interface JoinCompanyPayload {
+  companyId: UUID;
+  message?: string;
+}
+
+export interface JoinRequestCreated {
+  id: UUID;
+  status: 'PENDING';
+}

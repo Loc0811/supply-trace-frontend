@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '@core/auth/auth.store';
 import { Button } from '@shared/components/Button';
 import { CreateCompanyForm } from '../components/CreateCompanyForm';
+import { JoinCompanyForm } from '../components/JoinCompanyForm';
 
 export function CompanyOnboardingPage() {
   const company = useAuthStore((state) => state.actor?.company);
@@ -21,7 +22,7 @@ export function CompanyOnboardingPage() {
       <h2 className="text-xl font-bold">Bạn đã thuộc một công ty</h2>
       <p className="my-4 text-sm leading-6 text-on-surface-variant">Bạn chỉ có thể tham gia một công ty tại một thời điểm. Hãy quản lý công ty hiện tại trong mục Quản lý chung.</p>
       <Link to="/home/company" className="font-semibold text-link underline underline-offset-4">Xem công ty của bạn</Link>
-    </section> : <p className="text-sm text-on-surface-variant">Tạo công ty để bắt đầu.</p>}
+    </section> : <JoinCompanyForm />}
     {creating && <CreateCompanyForm onClose={() => setParams({})} />}
   </div>;
 }
