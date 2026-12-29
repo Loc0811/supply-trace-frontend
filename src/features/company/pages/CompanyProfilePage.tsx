@@ -9,7 +9,9 @@ import { useCompanyQuery } from '../api/company.queries';
 import { CompanyProfileForm } from '../components/CompanyProfileForm';
 import { CompanyQueryError } from '../components/CompanyQueryError';
 import { CompanyStatus } from '../components/CompanyStatus';
+import { MemberList } from '../components/MemberList';
 import { JoinRequestList } from '../components/JoinRequestList';
+import { LeaveCompanyButton } from '../components/LeaveCompanyButton';
 
 export function CompanyProfilePage() {
   const actor = useAuthStore((state) => state.actor);
@@ -27,9 +29,11 @@ export function CompanyProfilePage() {
       <div className="flex flex-wrap items-center gap-3"><CompanyStatus status={company.status} />{actor?.company?.owner && <Badge variant="warning">Chủ sở hữu</Badge>}</div>
       <div className="ml-auto flex max-w-full flex-wrap items-start gap-3">
         <Button variant="secondary" className="min-h-11 sm:min-w-40" onClick={() => setEditing(true)}>Chỉnh sửa</Button>
+        <LeaveCompanyButton key={`${companyId}-leave`} companyId={companyId} companyName={company.name} />
       </div>
     </section>
     <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <MemberList key={`${companyId}-members`} companyId={companyId} ownerUserId={company.ownerUserId} />
       <JoinRequestList key={`${companyId}-requests`} companyId={companyId} />
     </div>
     {editing && <CompanyProfileForm key={`${companyId}-profile`} company={company} onClose={() => setEditing(false)} />}
