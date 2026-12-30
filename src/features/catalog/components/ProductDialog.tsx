@@ -35,11 +35,38 @@ interface Props<T extends Product> extends ProductFormProps<T> {
 
 const trim = (value: string) => value.trim();
 
+export function ProductFields({ form, units, descriptionLabel }: {
+  form: UseFormReturn<ProductValues>;
+  units?: SelectOption[];
+  descriptionLabel: string;
+}) {
+  const descriptionId = useId();
+  const { register, formState: { errors } } = form;
+  return <>
+    <div className="grid gap-5 @lg:grid-cols-[185px_1fr]">
+      <Input label="Mã sản phẩm" placeholder="Nhập mã" required error={errors.code?.message}
+        {...register('code', { setValueAs: trim, required: 'Vui lòng nhập mã sản phẩm.', maxLength: { value: 80, message: 'Mã tối đa 80 ký tự.' } })} />
+      <Input label="Tên sản phẩm" placeholder="Nhập tên sản phẩm" required error={errors.name?.message}
+        {...register('name', { setValueAs: trim, required: 'Vui lòng nhập tên sản phẩm.', maxLength: { value: 200, message: 'Tên tối đa 200 ký tự.' } })} />
+    </div>
+    {units && <Select label="Đơn vị tính" required placeholder="Chọn đơn vị" options={units} error={errors.unitId?.message}
+      {...register('unitId', { required: 'Vui lòng chọn đơn vị tính.' })} />}
+    <FormField id={descriptionId} label={descriptionLabel} error={errors.description?.message}>
+      <textarea id={descriptionId} className={`${controlClassName} min-h-[118px]`} aria-invalid={!!errors.description}
+        aria-describedby={errors.description && `${descriptionId}-error`} placeholder="Nhập thông tin sản phẩm (không bắt buộc)"
+        {...register('description', { maxLength: units ? undefined : { value: 4000, message: 'Mô tả tối đa 4.000 ký tự.' } })} />
+    </FormField>
+  </>;
+}
+
+export function specificationTooLarge(value: unknown) {
+  return new TextEncoder().encode(JSON.stringify(value)).length > 64000;
+}
+
 export function ProductDialog<T extends Product>({ product, resource, scopeName, readOnly, onClose, onSaved,
   description, unitId = '', units, specifications = {}, buildPayload, renderSpecifications, extraDetails }: Props<T>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const descriptionId = useId();
   const title = readOnly ? 'Chi tiết sản phẩm' : product ? 'Chỉnh sửa sản phẩm' : 'Thêm sản phẩm';
   const descriptionLabel = units ? 'Quy cách sản phẩm' : 'Mô tả';
   const save = useSaveProduct(resource);
@@ -62,7 +89,7 @@ export function ProductDialog<T extends Product>({ product, resource, scopeName,
   const submit = handleSubmit(async (values) => {
     if (isSubmitting || readOnly) return;
     const payload = buildPayload(values);
-    if ('specification' in payload && new TextEncoder().encode(JSON.stringify(payload.specification)).length > 64000) {
+    if ('specification' in payload && specificationTooLarge(payload.specification)) {
       setError('description', { message: 'Tổng dung lượng quy cách và thông số không được vượt quá 64 KB.' }, { shouldFocus: true });
       return;
     }
@@ -118,20 +145,8 @@ export function ProductDialog<T extends Product>({ product, resource, scopeName,
         <h3 className="mt-6 mb-3 font-bold">{descriptionLabel}</h3>
         <p className="rounded-md bg-surface-container-high p-4 text-sm wrap-anywhere whitespace-pre-wrap">{description || 'Chưa cập nhật'}</p>
         {extraDetails}
-      </div> : <fieldset disabled={isSubmitting} className="flex min-w-0 flex-1 flex-col gap-6 p-5 sm:gap-8 sm:p-8">
-        <div className="grid gap-5 sm:grid-cols-[185px_1fr]">
-          <Input label="Mã sản phẩm" placeholder="Nhập mã" required error={errors.code?.message}
-            {...register('code', { setValueAs: trim, required: 'Vui lòng nhập mã sản phẩm.', maxLength: { value: 80, message: 'Mã tối đa 80 ký tự.' } })} />
-          <Input label="Tên sản phẩm" placeholder="Nhập tên sản phẩm" required error={errors.name?.message}
-            {...register('name', { setValueAs: trim, required: 'Vui lòng nhập tên sản phẩm.', maxLength: { value: 200, message: 'Tên tối đa 200 ký tự.' } })} />
-        </div>
-        {units && <Select label="Đơn vị tính" required placeholder="Chọn đơn vị" options={units} error={errors.unitId?.message}
-          {...register('unitId', { required: 'Vui lòng chọn đơn vị tính.' })} />}
-        <FormField id={descriptionId} label={descriptionLabel} error={errors.description?.message}>
-          <textarea id={descriptionId} className={`${controlClassName} min-h-[118px]`} aria-invalid={!!errors.description}
-            aria-describedby={errors.description && `${descriptionId}-error`} placeholder="Nhập thông tin sản phẩm (không bắt buộc)"
-            {...register('description', { maxLength: units ? undefined : { value: 4000, message: 'Mô tả tối đa 4.000 ký tự.' } })} />
-        </FormField>
+      </div> : <fieldset disabled={isSubmitting} className="@container flex min-w-0 flex-1 flex-col gap-6 p-5 sm:gap-8 sm:p-8">
+        <ProductFields form={form} units={units} descriptionLabel={descriptionLabel} />
         {renderSpecifications?.(form)}
         {product ? <Select label="Trạng thái" placeholder="" options={statusOptions} error={errors.status?.message} {...register('status')} />
           : <p className="text-sm text-on-surface-variant">Sản phẩm mới được tạo ở trạng thái hoạt động.</p>}

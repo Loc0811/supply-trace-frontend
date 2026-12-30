@@ -7,8 +7,9 @@ import type { LocationCreate, LocationUpdate, LocationView, UnitView } from '../
 const path = (companyId: string) => `/companies/${companyId}/locations`;
 const locationKey = (companyId: string) => ['company', companyId, 'locations'] as const;
 
-export function useUnits() {
+export function useUnits(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['catalog', 'units'],
     queryFn: ({ signal }) => readPages<UnitView>('/units', signal),
     staleTime: 300_000,

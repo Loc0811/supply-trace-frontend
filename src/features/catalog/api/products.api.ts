@@ -36,8 +36,9 @@ export const workspaceProducts = (companyId: string, workspaceId: string) => pro
   `/workspaces/${workspaceId}/products`, ['company', companyId, 'workspace', workspaceId, 'products'],
 );
 
-export function useProducts<T extends Product>(resource: ProductResource<T>, page: number | null) {
+export function useProducts<T extends Product>(resource: ProductResource<T>, page: number | null, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: [...resource.key, page ?? 'all'],
     queryFn: ({ signal }) => resource.list(page, signal),
   });

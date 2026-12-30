@@ -52,3 +52,54 @@ export interface WorkspaceProduct extends Product {
 export type ProductPayload<T extends Product> = Omit<T, 'id' | 'version' | 'companyId' | 'workspaceId' | 'status'> & {
   status?: Product['status'];
 };
+
+export interface MappingWorkspaceOption {
+  workspaceId: string;
+  workspaceName: string;
+  ownerCompanyName: string;
+  canRequest: boolean;
+  hasPendingProposal: boolean;
+  approvedCount: number;
+}
+
+export type WorkspaceCreate = Pick<WorkspaceProduct, 'code' | 'name' | 'unitId'> & {
+  specification?: WorkspaceProduct['specification'];
+};
+
+export interface ApproveRequest {
+  workspaceProductId?: string;
+  newWorkspaceProduct?: WorkspaceCreate;
+  note?: string;
+}
+
+export interface ProductMapping {
+  id: string;
+  workspaceId: string;
+  supplierCompanyId: string;
+  supplierCompanyName: string;
+  supplierProductId: string;
+  supplierProductCode: string;
+  supplierProductName: string;
+  supplierProductDescription: string | null;
+  supplierProductStatus: Product['status'];
+  workspaceProductId: string | null;
+  workspaceProductCode: string | null;
+  workspaceProductName: string | null;
+  workspaceProductStatus: Product['status'] | null;
+  unitId: string | null;
+  unitCode: string | null;
+  unitName: string | null;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'DISABLED';
+  requestedBy: string;
+  requestedAt: string;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  reviewNote: string | null;
+}
+
+export type MappingDecision = 'approve' | 'reject' | 'disable';
+
+export interface MappingScope {
+  companyId: string;
+  workspaceId: string;
+}

@@ -1,6 +1,7 @@
+import type { UseFormReturn } from 'react-hook-form';
 import { Input } from '@shared/components';
 import type { UnitView, WorkspaceProduct } from '../types';
-import { ProductDialog, type ProductFormProps } from './ProductDialog';
+import { ProductDialog, type ProductFormProps, type ProductValues } from './ProductDialog';
 
 const publicFields = [
   ['grade', 'Phân hạng'], ['variety', 'Giống'], ['origin', 'Xuất xứ'], ['packaging', 'Đóng gói'],
@@ -10,6 +11,32 @@ const publicFields = [
 
 function text(value: unknown) {
   return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
+}
+
+export function workspacePayload(
+  { code, name, unitId, description, specifications: fields }: ProductValues,
+  current: WorkspaceProduct['specification'] = {},
+) {
+  // Keep unedited values in their original JSON type, including fields outside the public schema.
+  const specification = { ...current };
+  for (const [key, value] of Object.entries({ ...fields, description })) {
+    if (value === text(current[key])) continue;
+    if (value.trim()) specification[key] = value.trim();
+    else delete specification[key];
+  }
+  return { code, name, unitId, specification };
+}
+
+export function WorkspaceSpecifications({ form }: { form: UseFormReturn<ProductValues> }) {
+  const { register, formState: { errors } } = form;
+  return <details className="text-sm" open={errors.specifications ? true : undefined}>
+    <summary className="cursor-pointer font-semibold text-link">Thông số công khai trên trang truy xuất QR</summary>
+    <div className="mt-5 grid gap-5 @lg:grid-cols-2">
+      {publicFields.map(([key, label]) => <Input key={key} label={label}
+        error={errors.specifications?.[key]?.message}
+        {...register(`specifications.${key}`, { maxLength: { value: 2000, message: 'Thông số tối đa 2.000 ký tự.' } })} />)}
+    </div>
+  </details>;
 }
 
 interface Props extends ProductFormProps<WorkspaceProduct> {
@@ -30,24 +57,8 @@ export function WorkspaceProductForm({ units, ...props }: Props) {
 
   return <ProductDialog {...props} description={text(current.description)} unitId={product?.unitId} units={options}
     specifications={specifications}
-    buildPayload={({ code, name, unitId, status, description, specifications: fields }) => {
-      // Keep unedited values in their original JSON type, including fields outside the public schema.
-      const specification = { ...current };
-      for (const [key, value] of Object.entries({ ...fields, description })) {
-        if (value === text(current[key])) continue;
-        if (value.trim()) specification[key] = value.trim();
-        else delete specification[key];
-      }
-      return { code, name, unitId, specification, ...(product && { status }) };
-    }}
-    renderSpecifications={({ register, formState: { errors } }) => <details className="text-sm" open={errors.specifications ? true : undefined}>
-      <summary className="cursor-pointer font-semibold text-link">Thông số công khai trên trang truy xuất QR</summary>
-      <div className="mt-5 grid gap-5 sm:grid-cols-2">
-        {publicFields.map(([key, label]) => <Input key={key} label={label}
-          error={errors.specifications?.[key]?.message}
-          {...register(`specifications.${key}`, { maxLength: { value: 2000, message: 'Thông số tối đa 2.000 ký tự.' } })} />)}
-      </div>
-    </details>}
+    buildPayload={(values) => ({ ...workspacePayload(values, current), ...(product && { status: values.status }) })}
+    renderSpecifications={(form) => <WorkspaceSpecifications form={form} />}
     extraDetails={visible.length > 0 && <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
       {visible.map(([key, label]) => <div key={key}>
         <dt className="text-on-surface-variant">{label}</dt>

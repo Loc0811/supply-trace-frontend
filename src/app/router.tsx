@@ -20,6 +20,7 @@ import {
   LocationsPage,
   SupplierProductsPage,
   WorkspaceProductsPage,
+  ProductMappingsPage,
 } from '@features/catalog';
 import { ProductionPage } from '@features/production';
 import { CertificationsPage } from '@features/certifications';
@@ -117,6 +118,7 @@ export function AppRouter({ isBootstrapping, isRetryingSession, sessionError, re
               <Route path="roles" element={<WorkspaceRolesPage />} />
               <Route path="permissions" element={<WorkspaceCeilingPage />} />
               <Route path="products" element={<WorkspaceProductsPage />} />
+              <Route path="product-mappings" element={<ProductMappingsPage />} />
               <Route path="orders" element={<SupplyOrdersPage />} />
               <Route path="receiving" element={<ReceivingPage />} />
               <Route path="trace" element={<WorkspaceTracePublicationsPage />} />

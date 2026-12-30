@@ -25,10 +25,11 @@ interface Props<T extends Product> {
   resource: ProductResource<T>;
   extraColumn: TableColumn<T>;
   canManage: boolean;
+  renderRowActions?: (item: T) => ReactNode;
   children: (dialog: ProductDialogProps<T>) => ReactNode;
 }
 
-export function ProductCatalog<T extends Product>({ title, subtitle, resource, extraColumn, canManage, children }: Props<T>) {
+export function ProductCatalog<T extends Product>({ title, subtitle, resource, extraColumn, canManage, renderRowActions, children }: Props<T>) {
   const [dialog, setDialog] = useState<{ product?: T; readOnly: boolean } | null>(null);
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState('');
@@ -60,12 +61,13 @@ export function ProductCatalog<T extends Product>({ title, subtitle, resource, e
       <span className={`inline-flex rounded-md px-3 py-1 text-[13px] font-semibold ${item.status === 'ACTIVE' ? 'bg-primary-container text-link' : 'bg-surface-container-high text-on-surface-variant'}`}>
         {item.status === 'ACTIVE' ? 'Hoạt động' : 'Ngừng hoạt động'}
       </span> },
-    { key: 'actions', title: 'Thao tác', className: 'w-48', render: (item) =>
+    { key: 'actions', title: 'Thao tác', className: renderRowActions ? 'w-72' : 'w-48', render: (item) =>
       <div className="flex items-center gap-4 whitespace-nowrap font-semibold text-link">
         <button type="button" aria-label={`Chi tiết ${item.name}`} className="min-h-11 px-2 hover:underline"
           onClick={() => setDialog({ product: item, readOnly: true })}>Chi tiết</button>
         {canManage && <button type="button" aria-label={`Sửa ${item.name}`} className="min-h-11 px-2 hover:underline"
           onClick={() => setDialog({ product: item, readOnly: false })}>Sửa</button>}
+        {renderRowActions?.(item)}
       </div> },
   ];
 
