@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@core/auth/auth.store';
 import { LoadingSpinner } from '@shared/components/LoadingSpinner';
@@ -25,11 +25,17 @@ interface AuthGuardProps {
 
 export function AuthGuard({ isLoading = false, redirectTo = '/login' }: AuthGuardProps) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const userId = useAuthStore((s) => s.actor?.user.id);
+  // Keep the return path scoped to the account that was viewing this route.
+  const previousUserId = useRef(userId);
   const location = useLocation();
+  useEffect(() => {
+    if (userId) previousUserId.current = userId;
+  }, [userId]);
 
   if (isLoading) return <LoadingSpinner fullScreen label="Đang tải phiên làm việc..." />;
   if (!isAuthenticated) {
-    return <Navigate to={redirectTo} state={{ from: location }} replace />;
+    return <Navigate to={redirectTo} state={{ from: { ...location, userId: previousUserId.current } }} replace />;
   }
 
   return <Outlet />;
