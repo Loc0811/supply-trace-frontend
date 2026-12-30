@@ -79,6 +79,7 @@ export function NavigationDrawer({ activeWorkspace, activeWorkspaceId, companyNa
           {supply && <>
             <MenuLink to="/home/supplier/products" onNavigate={onNavigate}>Sản phẩm cung cấp</MenuLink>
             <MenuLink to="/home/supplier/production" onNavigate={onNavigate}>Chu kỳ sản xuất</MenuLink>
+            <MenuLink to="/home/supplier/activity-types" onNavigate={onNavigate}>Mẫu hoạt động</MenuLink>
           </>}
           <MenuLink to="/home/certifications" onNavigate={onNavigate}>Chứng nhận</MenuLink>
           <MenuLink to="/home/locations" onNavigate={onNavigate}>Địa điểm</MenuLink>

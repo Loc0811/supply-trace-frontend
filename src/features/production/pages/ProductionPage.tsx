@@ -10,6 +10,7 @@ import { Button, Input, LoadingSpinner, Pagination, Select, Table, type TableCol
 import { normalizeSearchText } from '@shared/utils/search';
 import { useProductionCycles } from '../api/production.api';
 import { CycleForm } from '../components/CycleForm';
+import { ActivityTypeList } from '../components/ActivityTypeList';
 import { cycleStatuses, productionTypes, type CycleStatus, type CycleView } from '../types';
 
 const pageSize = 5;
@@ -38,9 +39,12 @@ function InfoCard({ title, rows }: { title: string; rows: [string, string][] }) 
   </section>;
 }
 
-export function ProductionPage() {
+export function ProductionPage({ view = 'cycles' }: { view?: 'cycles' | 'activity-types' }) {
   const companyId = useAuthStore((state) => state.actor?.company?.companyId);
-  return companyId ? <CompanyCycles key={companyId} companyId={companyId} /> : null;
+  if (!companyId) return null;
+  return view === 'activity-types'
+    ? <ActivityTypeList key={companyId} companyId={companyId} />
+    : <CompanyCycles key={companyId} companyId={companyId} />;
 }
 
 function CompanyCycles({ companyId }: { companyId: string }) {

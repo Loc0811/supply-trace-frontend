@@ -1,6 +1,38 @@
 export type ProductionType = 'CROP' | 'LIVESTOCK' | 'AQUACULTURE' | 'PACKAGING_BATCH';
 export type CycleStatus = 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
 
+export interface ActivityType {
+  id: string;
+  code: string;
+  name: string;
+  status: 'ACTIVE' | 'INACTIVE';
+}
+
+export const activityFieldTypes = {
+  string: 'Văn bản',
+  number: 'Số',
+  date: 'Ngày',
+  boolean: 'Có / Không',
+  enum: 'Danh sách lựa chọn',
+} as const;
+
+export interface ActivityField {
+  key: string;
+  label: string;
+  type: keyof typeof activityFieldTypes;
+  required: boolean;
+  options?: string[];
+  publicTrace?: boolean;
+}
+
+export interface ActivityTypeVersion {
+  id: string;
+  activityTypeId: string;
+  versionNumber: number;
+  fieldSchema: { fields: ActivityField[] };
+  createdAt: string;
+}
+
 export const productionTypes: Record<ProductionType, string> = {
   CROP: 'Trồng trọt',
   LIVESTOCK: 'Chăn nuôi',

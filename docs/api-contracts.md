@@ -148,7 +148,7 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `GET /api/v1/companies/{companyId}/activity-types` | `?page&size` | `200 PageResponse<TypeView>` | — |
 | `POST /api/v1/companies/{companyId}/activity-types` | `{ code, name }` | `201 TypeView` | — |
 | `PATCH /api/v1/companies/{companyId}/activity-types/{activityTypeId}` | `{ name?, status? }` | `200 TypeView` | — |
-| `GET /api/v1/companies/{companyId}/activity-types/{activityTypeId}/versions` | — | `200 List<VersionView>` | — |
+| `GET /api/v1/companies/{companyId}/activity-types/{activityTypeId}/versions` | `?page&size&sort=versionNumber,desc` | `200 PageResponse<VersionView>` | — |
 | `POST /api/v1/companies/{companyId}/activity-types/{activityTypeId}/versions` | `{ fieldSchema }` | `201 VersionView` | `fieldSchema: { fields: [{ key, label, type, required, options?, publicTrace? }] }` (`string\|number\|date\|boolean\|enum`, tối đa 20 field) |
 | `GET /api/v1/companies/{companyId}/production-cycles/{cycleId}/journals` | `?page&size` | `200 PageResponse<JournalView>` | Gồm `latestRevision` và `publishedRevision` |
 | `POST /api/v1/companies/{companyId}/production-cycles/{cycleId}/journals` | `{ activityTypeVersionId, occurredAt, data, status, fileIds?, amendmentReason? }` | `201 JournalView` | `status: DRAFT \| SUBMITTED` |

@@ -93,6 +93,7 @@ export function AppRouter({ isBootstrapping, isRetryingSession, sessionError, re
               <Route element={<BundleGuard requiredBundles={['SUPPLY']} />}>
                 <Route path="supplier/products" element={<SupplierProductsPage />} />
                 <Route path="supplier/production" element={<ProductionPage />} />
+                <Route path="supplier/activity-types" element={<ProductionPage view="activity-types" />} />
                 <Route path="supplier/batches" element={<SupplierBatchesPage />} />
               </Route>
 
