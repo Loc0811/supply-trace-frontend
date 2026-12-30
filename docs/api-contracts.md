@@ -152,6 +152,7 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `POST /api/v1/companies/{companyId}/activity-types/{activityTypeId}/versions` | `{ fieldSchema }` | `201 VersionView` | `fieldSchema: { fields: [{ key, label, type, required, options?, publicTrace? }] }` (`string\|number\|date\|boolean\|enum`, tối đa 20 field) |
 | `GET /api/v1/companies/{companyId}/production-cycles/{cycleId}/journals` | `?page&size` | `200 PageResponse<JournalView>` | Gồm `latestRevision` và `publishedRevision` |
 | `POST /api/v1/companies/{companyId}/production-cycles/{cycleId}/journals` | `{ activityTypeVersionId, occurredAt, data, status, fileIds?, amendmentReason? }` | `201 JournalView` | `status: DRAFT \| SUBMITTED` |
+| `GET /api/v1/companies/{companyId}/journals/{journalId}/revisions` | `?page&size` | `200 PageResponse<RevisionView>` | Lịch sử bản sửa, sắp xếp theo `revisionNumber` giảm dần |
 | `POST /api/v1/companies/{companyId}/journals/{journalId}/revisions` | `JournalInput` | `201 JournalView` | Tạo phiên bản đính chính mới |
 | `POST /api/v1/companies/{companyId}/journals/{journalId}/revisions/{revisionId}/submit` | — | `200 JournalView` | — |
 | `POST /api/v1/companies/{companyId}/journals/{journalId}/revisions/{revisionId}/approve` | `{ note? }` | `200 JournalView` | — |

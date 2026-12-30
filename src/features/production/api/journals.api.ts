@@ -4,12 +4,16 @@ import { parseApiError } from '@core/api/problem';
 import { getSessionVersion } from '@core/api/tokens';
 import { useUiStore } from '@core/ui/ui.store';
 import type { PageResponse } from '@shared/types/common';
-import type { ActivityType, ActivityTypeVersion, JournalInput, JournalTemplate, JournalView } from '../types';
+import type { ActivityType, ActivityTypeVersion, JournalInput, JournalRevision, JournalTemplate, JournalView } from '../types';
 
 const journalKey = (companyId: string, cycleId: string) =>
   ['company', companyId, 'production-cycles', cycleId, 'journals'] as const;
 const journalPath = (companyId: string, cycleId: string) =>
   `/companies/${companyId}/production-cycles/${cycleId}/journals`;
+const revisionsKey = (companyId: string, journalId: string) =>
+  ['company', companyId, 'journals', journalId, 'revisions'] as const;
+const revisionsPath = (companyId: string, journalId: string) =>
+  `/companies/${companyId}/journals/${journalId}/revisions`;
 
 export function useJournals(companyId: string, cycleId: string, page: number) {
   return useQuery({
@@ -18,6 +22,20 @@ export function useJournals(companyId: string, cycleId: string, page: number) {
     queryFn: async ({ signal }) => {
       const { data } = await apiClient.get<PageResponse<JournalView>>(journalPath(companyId, cycleId), {
         params: { page, size: 5, sort: 'createdAt,desc' }, signal,
+      });
+      return data;
+    },
+  });
+}
+
+export function useJournalRevisions(companyId: string, journalId: string, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...revisionsKey(companyId, journalId), page],
+    enabled,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const { data } = await apiClient.get<PageResponse<JournalRevision>>(revisionsPath(companyId, journalId), {
+        params: { page, size: 1 }, signal,
       });
       return data;
     },
@@ -47,13 +65,9 @@ export function journalVersions(companyId: string, typeId: string) {
 
 // JournalView only contains version IDs. Reuse the form's cache and stop as soon as
 // the exact schemas for the visible revisions (including retired types) are found.
-export function useJournalTemplates(companyId: string, types: ActivityType[], journals: JournalView[]) {
+export function useJournalTemplates(companyId: string, types: ActivityType[], revisions: JournalRevision[]) {
   const client = useQueryClient();
-  const ids = new Set<string>();
-  for (const { latestRevision, publishedRevision } of journals) {
-    ids.add(latestRevision.activityTypeVersionId);
-    if (publishedRevision) ids.add(publishedRevision.activityTypeVersionId);
-  }
+  const ids = new Set(revisions.map((revision) => revision.activityTypeVersionId));
   return useQuery({
     queryKey: ['company', companyId, 'journal-templates', [...ids].sort(), types.map((type) => type.id)],
     enabled: !!ids.size && !!types.length,
@@ -104,7 +118,7 @@ export function useJournalMutation(companyId: string, cycleId: string) {
       if (change.action === 'create') {
         return (await apiClient.post<JournalView>(journalPath(companyId, cycleId), change.input)).data;
       }
-      const path = `/companies/${companyId}/journals/${change.journalId}/revisions`;
+      const path = revisionsPath(companyId, change.journalId);
       if (change.action === 'revise') return (await apiClient.post<JournalView>(path, change.input)).data;
       const body = change.action === 'submit' ? undefined : { note: change.note?.trim() || undefined };
       return (await apiClient.post<JournalView>(`${path}/${change.revisionId}/${change.action}`, body)).data;
@@ -117,6 +131,9 @@ export function useJournalMutation(companyId: string, cycleId: string) {
         ...old, content: old.content.map((item) => item.id === journal.id ? journal : item),
       }));
       void client.invalidateQueries({ queryKey });
+      if (change.action !== 'create') {
+        void client.invalidateQueries({ queryKey: revisionsKey(companyId, change.journalId) });
+      }
       const message = change.action === 'approve' ? 'Đã phê duyệt và công bố nhật ký.'
         : change.action === 'reject' ? 'Đã trả lại nhật ký để sửa.'
         : journal.latestRevision.status === 'DRAFT' ? 'Đã lưu bản nháp.' : 'Đã gửi nhật ký để duyệt.';
