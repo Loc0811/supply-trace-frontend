@@ -71,7 +71,7 @@ export function JournalList({ companyId, cycle, locationName, renderHeader }: Pr
               const revision = item.latestRevision;
               const template = templates.data?.get(revision.activityTypeVersionId);
               const summary = (template?.version.fieldSchema.fields.map((field) => revision.data[field.key]) ?? Object.values(revision.data))
-                .find((value) => typeof value === 'number' || typeof value === 'string');
+                .find((value) => typeof value === 'number' || (typeof value === 'string' && value !== ''));
               return <li key={item.id} className="relative not-last:before:absolute not-last:before:top-10 not-last:before:-bottom-10 not-last:before:left-[31px] not-last:before:w-0.5 not-last:before:bg-outline-variant">
                 <button type="button" aria-pressed={item.id === selected.id} onClick={() => {
                   setSelectedId(item.id);
@@ -86,7 +86,7 @@ export function JournalList({ companyId, cycle, locationName, renderHeader }: Pr
                   <span className="min-w-0">
                     <strong className="block text-[15px] wrap-anywhere">{shortDate.format(new Date(revision.occurredAt))} • {template?.activity.name ?? 'Hoạt động'}</strong>
                     <span className="mt-2 flex gap-1 text-[13px] text-on-surface-variant">
-                      {summary != null && summary !== '' && <span className="truncate">{summary} •</span>}
+                      {summary != null && <span className="truncate">{summary} •</span>}
                       <span className="shrink-0">{journalStatuses[revision.status]}</span>
                     </span>
                   </span>

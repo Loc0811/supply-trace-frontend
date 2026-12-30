@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Paperclip } from 'lucide-react';
-import { parseApiError } from '@core/api/problem';
+import { ApiError, parseApiError } from '@core/api/problem';
 import { getSessionVersion } from '@core/api/tokens';
 import { getCompanyFileDownloadUrl } from '@core/api/upload';
 import { useAuthStore } from '@core/auth/auth.store';
@@ -50,7 +50,7 @@ function EvidenceLink({ companyId, fileId, index }: { companyId: string; fileId:
       if (!['http:', 'https:'].includes(url.protocol)) throw new Error();
       // Storage sets Content-Disposition: attachment. Preview verified formats when CORS allows it.
       const response = await fetch(url, { credentials: 'omit' }).catch(() => null);
-      if (response && !response.ok) throw new Error();
+      if (response && !response.ok) throw new ApiError({ status: response.status, detail: response.statusText });
       const file = await response?.blob();
       if (session !== getSessionVersion()) return tab.close();
       if (file && ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(file.type)) {
@@ -60,9 +60,10 @@ function EvidenceLink({ companyId, fileId, index }: { companyId: string; fileId:
       } else {
         tab.location.replace(url.href);
       }
-    } catch {
+    } catch (err) {
       tab.close();
-      if (session === getSessionVersion()) useUiStore.getState().toastError('Không thể mở tệp minh chứng. Vui lòng thử lại.');
+      if (session === getSessionVersion()) useUiStore.getState().toastError(parseApiError(err).status === 403
+        ? 'Bạn không có quyền xem tệp minh chứng.' : 'Không thể mở tệp minh chứng. Vui lòng thử lại.');
     } finally {
       setLoading(false);
     }
@@ -134,8 +135,9 @@ export function JournalReviewPanel({ companyId, journal, active, templates, onRe
             </FormField>
             <div className="mt-6 grid gap-4 sm:grid-cols-[268fr_338fr]">
               <Button variant="secondary" className="min-h-11 rounded-md! border border-outline-variant bg-white! enabled:hover:bg-surface!"
-                disabled={busy} onClick={() => review('reject')}>Trả lại để sửa</Button>
-              <Button className="min-h-11" disabled={busy} onClick={() => review('approve')}>Phê duyệt</Button>
+                disabled={busy} loading={busy && mutation.variables?.action === 'reject'} onClick={() => review('reject')}>Trả lại để sửa</Button>
+              <Button className="min-h-11" disabled={busy} loading={busy && mutation.variables?.action === 'approve'}
+                onClick={() => review('approve')}>Phê duyệt</Button>
             </div>
           </> : <>
             <Button className="min-h-11 w-full" disabled={template?.activity.status !== 'ACTIVE'} onClick={onRevise}>
