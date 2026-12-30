@@ -1,0 +1,160 @@
+import { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, Plus, Search } from 'lucide-react';
+import { parseApiError } from '@core/api/problem';
+import { useAuthStore } from '@core/auth/auth.store';
+import { useUiStore } from '@core/ui/ui.store';
+import { useCompanyQuery } from '@features/company';
+import { Button, Input, Pagination, Select, Table, type TableColumn } from '@shared/components';
+import { normalizeSearchText } from '@shared/utils/search';
+import { useCertificates } from '../api/certificates.api';
+import { CertificateDialog, CertificateForm, PdfUploadDialog, type VerifiedPdf } from '../components/CertificateForm';
+import { certificateStatuses, type CertificateView } from '../types';
+
+const pageSize = 5;
+const dateLabel = (date: string | null) => date ? date.split('-').reverse().join('/') : '—';
+const statusOf = (item: CertificateView) => item.status === 'REVOKED' ? 'REVOKED' : item.latestRevision.reviewStatus;
+const statusColors = {
+  DRAFT: 'bg-surface-container-high text-on-surface-variant',
+  SUBMITTED: 'bg-primary-container text-link',
+  APPROVED: 'bg-emerald-50 text-emerald-800',
+  REJECTED: 'bg-red-50 text-error',
+  REVOKED: 'bg-red-50 text-error',
+};
+
+function CertificateStatus({ item }: { item: CertificateView }) {
+  const status = statusOf(item);
+  return <span className={`inline-flex rounded-md px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap ${statusColors[status]}`}>
+    {certificateStatuses[status]}
+  </span>;
+}
+
+function CertificateDetails({ item, onClose, onRevise }: { item: CertificateView; onClose: () => void; onRevise: () => void }) {
+  const revision = item.latestRevision;
+  const canRevise = item.status === 'ACTIVE' && (revision.reviewStatus === 'APPROVED' || revision.reviewStatus === 'REJECTED');
+  return <CertificateDialog title={revision.name} description={`Phiên bản ${revision.revisionNumber} • ${certificateStatuses[statusOf(item)]}`}
+    onClose={onClose} footer={<>
+      <Button variant="secondary" onClick={onClose}>Đóng</Button>
+      {canRevise && <Button onClick={onRevise}>Tạo phiên bản mới</Button>}
+    </>}>
+    <dl className="divide-y divide-outline-variant">
+      {[
+        ['Số hiệu', revision.number || '—'],
+        ['Đơn vị cấp', revision.issuer],
+        ['Phạm vi áp dụng', revision.scopeDescription],
+        ['Hiệu lực từ', dateLabel(revision.validFrom)],
+        ['Đến ngày', dateLabel(revision.validUntil)],
+        ['Ý kiến xét duyệt', revision.reviewNote],
+        ['Lý do thu hồi', item.revocationReason],
+      ].map(([label, value]) => value && <div key={label} className="py-3 first:pt-0 last:pb-0">
+        <dt className="text-sm text-on-surface-variant">{label}</dt>
+        <dd className="mt-1 font-semibold whitespace-pre-wrap wrap-anywhere">{value}</dd>
+      </div>)}
+    </dl>
+  </CertificateDialog>;
+}
+
+type View =
+  | { step: 'details'; certificate: CertificateView }
+  | { step: 'upload'; certificate?: CertificateView }
+  | { step: 'form'; certificate?: CertificateView; pdf: VerifiedPdf };
+
+export function CertificationsPage() {
+  const companyId = useAuthStore((state) => state.actor?.company?.companyId);
+  return companyId ? <CompanyCertificates key={companyId} companyId={companyId} /> : null;
+}
+
+function CompanyCertificates({ companyId }: { companyId: string }) {
+  const companyName = useCompanyQuery(companyId).data?.name ?? 'Công ty của bạn';
+  const query = useCertificates(companyId);
+  const [view, setView] = useState<View | null>(null);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [newest, setNewest] = useState(true);
+  const [page, setPage] = useState(0);
+  const forbidden = query.isError && parseApiError(query.error).status === 403;
+  const close = () => setView(null);
+
+  useEffect(() => {
+    if (query.error) useUiStore.getState().toastError(forbidden ? 'Bạn không có quyền xem chứng nhận.' : 'Không tải được danh sách chứng nhận.');
+  }, [query.error, forbidden]);
+
+  useEffect(() => {
+    if (view?.step === 'form') document.getElementById('main-content')?.scrollTo({ top: 0 });
+  }, [view?.step]);
+
+  if (view?.step === 'form') return <CertificateForm companyId={companyId} certificate={view.certificate}
+    initialPdf={view.pdf} onClose={close} onSaved={() => {
+      close();
+      setSearch('');
+      setStatus('');
+      if (!view.certificate) { setNewest(true); setPage(0); }
+    }} />;
+
+  const items = query.data ?? [];
+  const term = normalizeSearchText(search);
+  const filtered = items.filter((item) => {
+    if (status && statusOf(item) !== status) return false;
+    const { name, number, issuer } = item.latestRevision;
+    return !term || normalizeSearchText(`${name} ${number ?? ''} ${issuer}`).includes(term);
+  });
+  if (!newest) filtered.reverse();
+  const totalPages = Math.ceil(filtered.length / pageSize);
+  const currentPage = Math.max(0, Math.min(page, totalPages - 1));
+  const start = currentPage * pageSize;
+  const rows = filtered.slice(start, start + pageSize);
+  const columns: TableColumn<CertificateView>[] = [
+    { key: 'name', title: 'Chứng chỉ', className: 'w-[29%] min-w-48 wrap-anywhere', render: ({ latestRevision: revision }) => <>
+      <strong className="text-[15px]">{revision.name}{revision.number && ` • ${revision.number}`}</strong>
+      <p className="mt-1 line-clamp-2 text-[13px] text-on-surface-variant">{revision.scopeDescription}</p>
+    </> },
+    { key: 'issuer', title: 'Đơn vị cấp', className: 'w-1/4 min-w-40 wrap-anywhere', render: (item) => item.latestRevision.issuer },
+    { key: 'expiry', title: 'Hiệu lực đến', className: 'whitespace-nowrap', render: (item) => dateLabel(item.latestRevision.validUntil) },
+    { key: 'status', title: 'Trạng thái', render: (item) => <CertificateStatus item={item} /> },
+    { key: 'actions', title: 'Thao tác', render: (item) =>
+      <button type="button" className="min-h-11 text-sm font-bold whitespace-nowrap text-link hover:underline"
+        onClick={() => setView({ step: 'details', certificate: item })}>Xem chi tiết</button> },
+  ];
+
+  return <>
+    <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="text-3xl font-bold">Chứng nhận</h1>
+        <p className="mt-3 text-[15px] wrap-anywhere text-on-surface-variant">{companyName} / Quản lý hồ sơ chứng nhận và các phiên bản.</p>
+      </div>
+      <Button className="min-h-11 w-full sm:w-[232px]" disabled={forbidden} onClick={() => setView({ step: 'upload' })}>
+        <Plus size={16} aria-hidden="true" />Thêm chứng chỉ
+      </Button>
+    </header>
+    <section className="flex flex-col overflow-hidden rounded-md border border-outline-variant bg-white lg:min-h-[min(699px,calc(100dvh-240px))]">
+      <div className="grid items-end gap-5 p-4 sm:p-6 md:grid-cols-[minmax(0,546fr)_minmax(190px,262fr)_minmax(160px,218fr)]">
+        <div className="relative">
+          <Input type="search" label="Tìm chứng chỉ" placeholder="Tên chứng chỉ, số hiệu hoặc đơn vị cấp" value={search} className="pl-11"
+            onChange={(event) => { setSearch(event.target.value); setPage(0); }} />
+          <Search size={17} aria-hidden="true" className="pointer-events-none absolute bottom-4 left-4 text-on-surface-variant" />
+        </div>
+        <Select label="Trạng thái" placeholder="" value={status} onChange={(event) => { setStatus(event.target.value); setPage(0); }}
+          options={[{ value: '', label: 'Tất cả trạng thái' }, ...Object.entries(certificateStatuses).map(([value, label]) =>
+            ({ value, label: `${label} (${items.filter((item) => statusOf(item) === value).length})` }))]} />
+        <Button variant="secondary" className="min-h-[49px] rounded-md! border border-outline-variant bg-white! enabled:hover:bg-surface!"
+          onClick={() => { setNewest(!newest); setPage(0); }}>
+          {newest ? <>Mới nhất trước <ArrowDown size={16} aria-hidden="true" /></> : <>Cũ nhất trước <ArrowUp size={16} aria-hidden="true" /></>}
+        </Button>
+      </div>
+      <Table caption="Danh sách chứng nhận" columns={columns} rowKey={(item) => item.id} dataSource={rows}
+        className="[&>div]:rounded-none [&>div]:border-x-0 [&>div]:border-t-0 [&_thead]:bg-surface-container [&_th]:text-[13px] [&_td]:h-[82px] [&_td]:text-[13px]"
+        loading={query.isPending} error={query.isError ? forbidden ? 'Bạn không có quyền xem mục này.' : 'Chưa tải được danh sách chứng nhận.' : undefined}
+        onRetry={forbidden ? undefined : () => void query.refetch()}
+        emptyText={term || status ? 'Không tìm thấy chứng chỉ phù hợp.' : 'Chưa có chứng chỉ.'} />
+      {query.isSuccess && <footer className="mt-auto flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6 [&>div]:mt-0 [&>div]:flex-wrap">
+        <p role="status" className="text-sm text-on-surface-variant">
+          {filtered.length ? `Hiển thị ${start + 1}–${start + rows.length} trong ${filtered.length} chứng chỉ` : '0 chứng chỉ'}
+        </p>
+        <Pagination page={currentPage} totalPages={totalPages} onPageChange={setPage} />
+      </footer>}
+    </section>
+    {view?.step === 'details' && <CertificateDetails item={view.certificate} onClose={close}
+      onRevise={() => setView({ step: 'upload', certificate: view.certificate })} />}
+    {view?.step === 'upload' && <PdfUploadDialog companyId={companyId} title={view.certificate ? 'Tạo phiên bản mới' : 'Thêm chứng chỉ'}
+      onClose={close} onContinue={(pdf) => setView({ step: 'form', pdf, certificate: view.certificate })} />}
+  </>;
+}

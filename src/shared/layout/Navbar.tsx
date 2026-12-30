@@ -34,6 +34,7 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
     : location.pathname === '/home/company' ? 'Công ty / Quản lý chung'
     : location.pathname === '/home/members' ? 'Công ty / Vai trò công ty'
     : location.pathname === '/home/locations' ? 'Công ty / Địa điểm'
+    : location.pathname === '/home/certifications' ? 'Công ty / Chứng nhận'
     : location.pathname === '/home/supplier/products' ? 'Công ty / Sản phẩm cung cấp'
     : location.pathname === '/home/supplier/production' && new URLSearchParams(location.search).get('tab') === 'journals'
       ? 'Công ty / Chu kỳ sản xuất / Nhật ký'
