@@ -18,7 +18,7 @@ import { WorkspaceQueryError } from '../components/WorkspaceQueryError';
 import { WorkspaceSentRequests } from '../components/WorkspaceSentRequests';
 import type { WorkspaceDiscoveryItem } from '../types';
 
-type JoinTarget = Pick<WorkspaceDiscoveryItem, 'id' | 'name'> | 'manual' | null;
+type JoinTarget = Pick<WorkspaceDiscoveryItem, 'id' | 'name'> | null;
 
 export function WorkspaceFindPage() {
   const actor = useAuthStore((state) => state.actor);
@@ -28,22 +28,28 @@ export function WorkspaceFindPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [requestsPage, setRequestsPage] = useState(0);
+  const [requestsOpen, setRequestsOpen] = useState(false);
   const [joinTarget, setJoinTarget] = useState<JoinTarget>(null);
   const [selectedInfo, setSelectedInfo] = useState<WorkspaceDiscoveryItem | null>(null);
   const query = useWorkspaceDiscovery(companyId, search, page);
   const syncAccess = useWorkspaceAccessSync(companyId);
   const syncingCompany = useRef<string | null>(null);
+  const attemptedAccessSync = useRef(new Set<string>());
   const items = query.data?.content ?? [];
   const info = items.find((item) => item.id === selectedInfo?.id) ?? selectedInfo;
   useEffect(() => {
-    setJoinTarget(null); setSelectedInfo(null); setPage(0); setRequestsPage(0);
+    attemptedAccessSync.current.clear();
+    setJoinTarget(null); setSelectedInfo(null); setPage(0); setRequestsPage(0); setRequestsOpen(false);
   }, [companyId]);
   useEffect(() => {
     if (query.data && page > Math.max(0, query.data.totalPages - 1)) setPage(Math.max(0, query.data.totalPages - 1));
   }, [query.data, page]);
   useEffect(() => {
-    const missingAccess = query.data?.content.some((item) => item.relation_status === 'ACTIVE' && !actor?.workspaces.some((workspace) => workspace.id === item.id));
-    if (!missingAccess || query.isError || syncingCompany.current === companyId) return;
+    const missingAccess = query.data?.content.filter((item) => item.relation_status === 'ACTIVE'
+      && !actor?.workspaces.some((workspace) => workspace.id === item.id)
+      && !attemptedAccessSync.current.has(item.id)) ?? [];
+    if (!missingAccess.length || query.isError || syncingCompany.current === companyId) return;
+    missingAccess.forEach((item) => attemptedAccessSync.current.add(item.id));
     syncingCompany.current = companyId;
     const version = getSessionVersion();
     void syncAccess().catch((error: unknown) => {
@@ -54,11 +60,17 @@ export function WorkspaceFindPage() {
     <Link to="/home/workspaces" className="mb-5 inline-flex min-h-10 items-center gap-2 rounded-md border border-outline-strong bg-surface-container-low px-4 text-sm font-bold hover:bg-surface"><ArrowLeft size={16} aria-hidden="true" />Quay lại</Link>
     <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
       <div><h1 className="text-3xl font-bold">Tìm không gian làm việc</h1><p className="mt-3 text-[15px] text-on-surface-variant">Khám phá workspace phù hợp và gửi yêu cầu tham gia bằng công ty {companyName}.</p></div>
-      <Button variant="secondary" className="min-h-11" aria-haspopup="dialog" onClick={() => setJoinTarget('manual')}>Tham gia bằng mã không gian</Button>
+      <Button variant="secondary" className="min-h-11" aria-haspopup="dialog" aria-expanded={requestsOpen} aria-controls={requestsOpen ? 'workspace-sent-requests-dialog' : undefined}
+        onClick={() => { setRequestsPage(0); setRequestsOpen(true); }}>Yêu cầu đã gửi</Button>
     </header>
-    <form role="search" aria-label="Tìm kiếm không gian" onSubmit={(event) => { event.preventDefault(); setPage(0); setSearch(draft.trim()); }} className="grid min-w-0 gap-4 rounded-md border border-outline-variant bg-surface-container-low p-5 sm:grid-cols-[minmax(0,1fr)_138px]">
+    <form role="search" aria-label="Tìm kiếm không gian" onSubmit={(event) => {
+      event.preventDefault();
+      const value = draft.trim();
+      setPage(0);
+      setSearch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value.toLowerCase() : value);
+    }} className="grid min-w-0 gap-4 rounded-md border border-outline-variant bg-surface-container-low p-5 sm:grid-cols-[minmax(0,1fr)_138px]">
       <div className="relative min-w-0">
-        <Input type="search" aria-label="Tên workspace hoặc công ty chủ quản" placeholder="Nhập tên workspace hoặc công ty chủ quản" value={draft} onChange={(event) => setDraft(event.target.value)} className="min-h-11! py-2.5! ps-11 text-sm!" />
+        <Input type="search" aria-label="Tên, mã workspace hoặc công ty chủ quản" placeholder="Nhập tên, mã workspace hoặc công ty chủ quản" value={draft} onChange={(event) => setDraft(event.target.value)} className="min-h-11! py-2.5! ps-11 text-sm!" />
         <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-3.5 text-on-surface-variant" />
       </div>
       <Button type="submit" className="min-h-11">Tìm kiếm</Button>
@@ -75,8 +87,8 @@ export function WorkspaceFindPage() {
           <Pagination page={page} totalPages={query.data.totalPages} onPageChange={setPage} />
         </>}
     </section>
-    <WorkspaceSentRequests key={companyId} companyId={companyId} page={requestsPage} onPageChange={setRequestsPage} />
+    {requestsOpen && <WorkspaceSentRequests key={companyId} companyId={companyId} page={requestsPage} onPageChange={setRequestsPage} onClose={() => setRequestsOpen(false)} />}
     {info && <WorkspaceInfoDialog workspace={info} companyId={companyId} onClose={() => setSelectedInfo(null)} onJoin={() => { setJoinTarget(info); setSelectedInfo(null); }} />}
-    {joinTarget && <WorkspaceJoinForm key={`${companyId}:${joinTarget === 'manual' ? 'manual' : joinTarget.id}`} companyId={companyId} workspace={joinTarget === 'manual' ? undefined : joinTarget} onSubmitted={() => setRequestsPage(0)} onClose={() => setJoinTarget(null)} />}
+    {joinTarget && <WorkspaceJoinForm key={`${companyId}:${joinTarget.id}`} companyId={companyId} workspace={joinTarget} onSubmitted={() => setRequestsPage(0)} onClose={() => setJoinTarget(null)} />}
   </div>;
 }

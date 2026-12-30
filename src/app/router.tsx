@@ -15,7 +15,7 @@ import {
   CompanyProfilePage,
   DashboardPage,
 } from '@features/company';
-import { WorkspaceFindPage, WorkspaceListPage, WorkspaceOverviewPage } from '@features/workspaces';
+import { WorkspaceCeilingPage, WorkspaceFindPage, WorkspaceListPage, WorkspaceOverviewPage, WorkspacePartnersPage } from '@features/workspaces';
 import {
   LocationsPage,
   SupplierProductsPage,
@@ -112,7 +112,9 @@ export function AppRouter({ isBootstrapping, isRetryingSession, sessionError, re
             {/* Active Workspace scope (UUID) */}
             <Route path="/workspaces/:workspaceId">
               <Route index element={<Navigate to="overview" replace />} />
-              <Route path="overview" element={<WorkspaceOverviewPage />} />} />} />
+              <Route path="overview" element={<WorkspaceOverviewPage />} />
+              <Route path="partners" element={<WorkspacePartnersPage />} />
+              <Route path="permissions" element={<WorkspaceCeilingPage />} />
               <Route path="products" element={<WorkspaceProductsPage />} />
               <Route path="orders" element={<SupplyOrdersPage />} />
               <Route path="receiving" element={<ReceivingPage />} />
@@ -137,4 +139,3 @@ export function AppRouter({ isBootstrapping, isRetryingSession, sessionError, re
     </Routes>
   );
 }
-

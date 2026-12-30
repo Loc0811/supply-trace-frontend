@@ -91,7 +91,8 @@ export function NavigationDrawer({ activeWorkspace, activeWorkspaceId, companyNa
         {hasCompany ? <MenuGroup label="Không gian làm việc" icon={CalendarDays} active={activeGroup === 'workspace'} open={expanded === 'workspace'} onToggle={() => toggle('workspace')}>
           <MenuLink to="/home/workspaces" onNavigate={onNavigate}>Không gian của tôi</MenuLink>
           {workspaceBase && activeWorkspace && <>
-            <MenuLink to={`${workspaceBase}/overview`} onNavigate={onNavigate}>Đối tác và phân quyền</MenuLink>
+            <MenuLink to={`${workspaceBase}/overview`} onNavigate={onNavigate}>Thông tin không gian</MenuLink>
+            <MenuLink to={`${workspaceBase}/partners`} onNavigate={onNavigate}>Đối tác và thành viên</MenuLink>
             <MenuLink to={`${workspaceBase}/permissions`} onNavigate={onNavigate}>Giới hạn quyền</MenuLink>
             <MenuLink to={`${workspaceBase}/products`} onNavigate={onNavigate}>Sản phẩm và liên kết</MenuLink>
             <MenuLink to={`${workspaceBase}/orders`} onNavigate={onNavigate}>Đơn cung cấp</MenuLink>
@@ -115,4 +116,3 @@ export function NavigationDrawer({ activeWorkspace, activeWorkspaceId, companyNa
     <p className="mx-[22px] shrink-0 border-t border-sidebar-border px-1 pb-4 pt-4 text-xs leading-[15px] text-sidebar-muted">Trợ giúp và hướng dẫn</p>
   </div>;
 }
-

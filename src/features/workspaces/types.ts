@@ -54,4 +54,32 @@ export interface WorkspaceJoinCreated {
   status: string;
 }
 
+/** id is workspaceCompanyId, distinct from the business company_id. */
+export interface WorkspacePartner {
+  id: string;
+  company_id: string;
+  name: string;
+  status: 'ACTIVE' | 'SUSPENDED' | 'LEFT';
+  joined_at: string;
+  left_at: string | null;
+  permissions: string[];
+}
 
+export interface WorkspaceIncomingRequest {
+  id: string;
+  company_id: string;
+  name: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  message: string | null;
+  requested_by: string;
+  created_at: string;
+}
+
+export type WorkspacePartnerStatusAction = 'suspend' | 'remove' | 'reactivate';
+
+export interface WorkspacePermissionDefinition {
+  code: string;
+  scope: 'SYSTEM' | 'COMPANY' | 'WORKSPACE';
+  description: string;
+  bundle_code?: BundleCode | null;
+}

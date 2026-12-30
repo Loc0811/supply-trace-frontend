@@ -33,7 +33,10 @@ export function WorkspaceOverviewPage() {
         <div className="sm:col-span-2"><dt className="text-sm text-on-surface-variant">Mô tả</dt><dd className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{workspace.description || 'Chưa có mô tả.'}</dd></div>
       </dl>
     </section>
+    {workspace.ownerCompanyId === companyId && actor?.bundles.includes('DISTRIBUTION') && <nav aria-label="Quản lý không gian" className="mt-6 flex flex-wrap gap-3">
+      <Link to={`/workspaces/${workspace.id}/partners`} className="inline-flex min-h-11 items-center rounded-md border border-outline-strong bg-surface-container-low px-4 text-sm font-bold hover:bg-surface">Đối tác và thành viên</Link>
+      <Link to={`/workspaces/${workspace.id}/permissions`} className="inline-flex min-h-11 items-center rounded-md border border-outline-strong bg-surface-container-low px-4 text-sm font-bold hover:bg-surface">Giới hạn quyền đối tác</Link>
+    </nav>}
     {editing && <WorkspaceForm key={workspace.id} companyId={companyId} companyName={companyName} workspace={workspace} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />}
   </div>;
 }
-

@@ -53,5 +53,32 @@ export const workspaceApi = {
   async join({ workspaceId, message }: WorkspaceJoinPayload): Promise<WorkspaceJoinCreated> {
     const { data } = await apiClient.post<WorkspaceJoinCreated>(`/workspaces/${workspaceId}/join-requests`, { message });
     return data;
-  },`n};
-
+  },
+  async companies(workspaceId: string, page: number, signal?: AbortSignal, size = 10): Promise<PageResponse<WorkspacePartner>> {
+    const { data } = await apiClient.get<PageResponse<WorkspacePartner>>(`/workspaces/${workspaceId}/companies`, { params: { page, size }, signal });
+    return data;
+  },
+  async requests(workspaceId: string, page: number, signal?: AbortSignal, size = 5): Promise<PageResponse<WorkspaceIncomingRequest>> {
+    const { data } = await apiClient.get<PageResponse<WorkspaceIncomingRequest>>(`/workspaces/${workspaceId}/join-requests`, { params: { page, size }, signal });
+    return data;
+  },
+  async companiesAll(workspaceId: string, signal?: AbortSignal): Promise<WorkspacePartner[]> {
+    return readManagementPages((page) => workspaceApi.companies(workspaceId, page, signal, 100), signal);
+  },
+  async requestsAll(workspaceId: string, signal?: AbortSignal): Promise<WorkspaceIncomingRequest[]> {
+    return readManagementPages((page) => workspaceApi.requests(workspaceId, page, signal, 100), signal);
+  },
+  async review(workspaceId: string, requestId: string, approve: boolean): Promise<void> {
+    await apiClient.post(`/workspaces/${workspaceId}/join-requests/${requestId}/${approve ? 'approve' : 'reject'}`);
+  },
+  async setCompanyStatus(workspaceId: string, workspaceCompanyId: string, action: WorkspacePartnerStatusAction): Promise<void> {
+    await apiClient.post(`/workspaces/${workspaceId}/companies/${workspaceCompanyId}/${action}`);
+  },
+  async permissions(signal?: AbortSignal): Promise<WorkspacePermissionDefinition[]> {
+    const { data } = await apiClient.get<WorkspacePermissionDefinition[]>('/access/permissions', { signal });
+    return data.filter((permission) => permission.scope === 'WORKSPACE');
+  },
+  async setCeiling(workspaceId: string, workspaceCompanyId: string, permissions: string[]): Promise<void> {
+    await apiClient.put(`/workspaces/${workspaceId}/companies/${workspaceCompanyId}/permissions`, { permissions });
+  },
+};

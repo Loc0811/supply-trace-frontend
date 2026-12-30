@@ -16,4 +16,3 @@ export function workspaceError(error: unknown, fallback = 'Chưa thể tải th�
   if (status === 429) return `Bạn gửi yêu cầu quá nhanh. Vui lòng thử lại${retryAfterSeconds ? ` sau ${retryAfterSeconds} giây` : ' sau ít phút'}.`;
   return fallback;
 }
-
