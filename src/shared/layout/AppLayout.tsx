@@ -1,56 +1,40 @@
-import { useMemo, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { useState } from 'react';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@core/auth/auth.store';
-import type { UUID } from '@shared/types/common';
+import { useQuery } from '@tanstack/react-query';
+import { apiClient } from '@core/api/client';
 import { MobileDrawer } from './MobileDrawer';
 import { Navbar } from './Navbar';
 import { NavigationDrawer } from './NavigationDrawer';
-import { SidebarRail } from './SidebarRail';
-
-const WORKSPACE_UUID_RE = /^\/workspaces\/([0-9a-fA-F-]{36})/;
 
 export function AppLayout() {
   const location = useLocation();
   const actor = useAuthStore((s) => s.actor);
+  const companyId = actor?.company?.companyId;
+  const { data: company } = useQuery({
+    queryKey: ['company', companyId],
+    queryFn: async ({ signal }) => {
+      const { data } = await apiClient.get<{ name: string }>(`/companies/${companyId}`, { signal });
+      return data;
+    },
+    enabled: Boolean(companyId),
+    staleTime: 60_000,
+  });
+  const companyName = companyId ? company?.name ?? 'Công ty của bạn' : 'Chưa có công ty';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
   const workspaces = actor?.workspaces ?? [];
-
-  const activeWorkspaceId = useMemo<UUID | null>(() => {
-    const match = location.pathname.match(WORKSPACE_UUID_RE);
-    return match ? match[1] : null;
-  }, [location.pathname]);
-
-  const activeWorkspace = useMemo(
-    () => workspaces.find((w) => w.id === activeWorkspaceId) ?? null,
-    [workspaces, activeWorkspaceId],
-  );
-
-  return (
-    <div className="flex flex-col h-screen w-full overflow-hidden bg-surface">
-      <Navbar onOpenMobileMenu={() => setMobileMenuOpen(true)} />
-
-      <div className="flex-1 flex min-w-0 overflow-hidden relative">
-        <SidebarRail workspaces={workspaces} activeWorkspaceId={activeWorkspaceId} />
-
-        <nav className="hidden md:block w-56 shrink-0 border-r border-outline-variant/60 bg-white overflow-hidden">
-          <NavigationDrawer
-            activeWorkspace={activeWorkspace}
-            activeWorkspaceId={activeWorkspaceId}
-          />
-        </nav>
-
-        <MobileDrawer
-          isOpen={mobileMenuOpen}
-          onClose={() => setMobileMenuOpen(false)}
-          activeWorkspace={activeWorkspace}
-          activeWorkspaceId={activeWorkspaceId}
-        />
-
-        <main className="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6">
-          <Outlet />
-        </main>
-      </div>
+  const activeWorkspaceId = location.pathname.match(/^\/workspaces\/([^/]+)(?:\/|$)/)?.[1] ?? null;
+  const activeWorkspace = workspaces.find((item) => item.id === activeWorkspaceId) ?? null;
+  if (activeWorkspaceId && !activeWorkspace) return <Navigate to="/home/workspaces" replace />;
+  return <div className="flex h-dvh w-full overflow-hidden bg-surface">
+    <a href="#main-content" className="sr-only z-50 focus:not-sr-only focus:fixed focus:bg-primary focus:p-3">Đến nội dung chính</a>
+    <nav aria-label="Điều hướng chính" className="hidden w-[244px] shrink-0 overflow-hidden border-r border-sidebar-border bg-inverse-surface lg:block">
+      <NavigationDrawer activeWorkspace={activeWorkspace} activeWorkspaceId={activeWorkspaceId} companyName={companyName} />
+    </nav>
+    <div className="flex min-w-0 flex-1 flex-col">
+      <Navbar onOpenMobileMenu={() => setMobileMenuOpen(true)} mobileMenuOpen={mobileMenuOpen} />
+      <main id="main-content" tabIndex={-1} className="custom-scrollbar min-w-0 flex-1 overflow-auto p-4 lg:p-8"><Outlet /></main>
     </div>
-  );
+    <MobileDrawer isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} activeWorkspace={activeWorkspace} activeWorkspaceId={activeWorkspaceId} companyName={companyName} />
+  </div>;
 }

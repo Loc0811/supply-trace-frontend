@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@core/api/client';
 import { useAuthStore } from './auth.store';
 import type { ActorContext } from './auth.types';
+import { getSessionVersion } from '@core/api/tokens';
 
 export const AUTH_ME_QUERY_KEY = ['auth', 'me'] as const;
 
@@ -12,8 +13,10 @@ export function useBootstrapAuth() {
 
   const query = useQuery({
     queryKey: AUTH_ME_QUERY_KEY,
-    queryFn: async () => {
-      const { data } = await apiClient.get<ActorContext>('/auth/me');
+    queryFn: async ({ signal }) => {
+      const version = getSessionVersion();
+      const { data } = await apiClient.get<ActorContext>('/auth/me', { signal });
+      if (signal.aborted || version !== getSessionVersion()) throw new Error('Phiên làm việc đã thay đổi.');
       return data;
     },
     enabled: isAuthenticated,
@@ -22,10 +25,10 @@ export function useBootstrapAuth() {
   });
 
   useEffect(() => {
-    if (query.data) {
+    if (query.data && isAuthenticated) {
       setActor(query.data);
     }
-  }, [query.data, setActor]);
+  }, [query.data, setActor, isAuthenticated]);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -36,6 +39,8 @@ export function useBootstrapAuth() {
   return {
     actor: query.data ?? null,
     isLoading: isAuthenticated && query.isLoading,
+    isFetching: isAuthenticated && query.isFetching,
+    error: isAuthenticated ? query.error : null,
     refetch: query.refetch,
   };
 }

@@ -4,16 +4,18 @@ import {
   BundleGuard,
   CompanyGuard,
   SystemAdminGuard,
+  GuestGuard,
+  OnboardingGuard,
 } from '@core/guards/Guards';
 import { AppLayout } from '@shared/layout/AppLayout';
 import { LoginPage, RegisterPage } from '@features/auth';
 import {
-  CompanyMembersRolesPage,
+  CompanyRolesPage,
   CompanyOnboardingPage,
   CompanyProfilePage,
   DashboardPage,
 } from '@features/company';
-import { WorkspaceListPage, WorkspaceOverviewPage } from '@features/workspaces';
+import { WorkspaceCeilingPage, WorkspaceFindPage, WorkspaceListPage, WorkspaceOverviewPage, WorkspacePartnersPage, WorkspaceRolesPage } from '@features/workspaces';
 import {
   LocationsPage,
   SupplierProductsPage,
@@ -39,20 +41,36 @@ import {
   AdminDltPage,
   AdminModerationPage,
 } from '@features/admin';
+import { SessionRecovery } from '@core/auth/SessionRecovery';
+import { LoadingSpinner } from '@shared/components/LoadingSpinner';
+import { Outlet } from 'react-router-dom';
 
-export function AppRouter({ isBootstrapping }: { isBootstrapping: boolean }) {
+function SessionGate({ loading, error, retry, retrying }: { loading: boolean; error: boolean; retry: () => void; retrying: boolean }) {
+  if (error) return <SessionRecovery retry={retry} isRetrying={retrying} />;
+  if (loading) return <LoadingSpinner fullScreen label="Đang tải phiên làm việc..." />;
+  return <Outlet />;
+}
+
+export function AppRouter({ isBootstrapping, isRetryingSession, sessionError, retrySession }: { isBootstrapping: boolean; isRetryingSession: boolean; sessionError: boolean; retrySession: () => void }) {
   return (
     <Routes>
       {/* Public routes (no authentication required) */}
       <Route path="/" element={<Navigate to="/home/dashboard" replace />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
       <Route path="/trace/:token" element={<PublicTracePage />} />
+      <Route element={<SessionGate loading={isBootstrapping} error={sessionError} retry={retrySession} retrying={isRetryingSession} />}>
+      <Route element={<GuestGuard />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+      </Route>
 
       {/* Authenticated routes */}
       <Route element={<AuthGuard isLoading={isBootstrapping} redirectTo="/login" />}>
         {/* Onboarding when user does not belong to any ACTIVE company */}
-        <Route path="/onboarding/company" element={<CompanyOnboardingPage />} />
+        <Route element={<OnboardingGuard />}>
+          <Route element={<AppLayout />}>
+            <Route path="/onboarding/company" element={<CompanyOnboardingPage />} />
+          </Route>
+        </Route>
 
         {/* Authenticated Workspace / Company App Shell */}
         <Route element={<CompanyGuard redirectTo="/onboarding/company" />}>
@@ -62,8 +80,10 @@ export function AppRouter({ isBootstrapping }: { isBootstrapping: boolean }) {
               <Route index element={<Navigate to="dashboard" replace />} />
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="company" element={<CompanyProfilePage />} />
-              <Route path="members" element={<CompanyMembersRolesPage />} />
+              <Route path="company/find" element={<CompanyOnboardingPage />} />
+              <Route path="members" element={<CompanyRolesPage />} />
               <Route path="workspaces" element={<WorkspaceListPage />} />
+              <Route path="workspaces/find" element={<WorkspaceFindPage />} />
               <Route path="locations" element={<LocationsPage />} />
               <Route path="certifications" element={<CertificationsPage />} />
               <Route path="notifications" element={<NotificationsPage />} />
@@ -93,6 +113,9 @@ export function AppRouter({ isBootstrapping }: { isBootstrapping: boolean }) {
             <Route path="/workspaces/:workspaceId">
               <Route index element={<Navigate to="overview" replace />} />
               <Route path="overview" element={<WorkspaceOverviewPage />} />
+              <Route path="partners" element={<WorkspacePartnersPage />} />
+              <Route path="roles" element={<WorkspaceRolesPage />} />
+              <Route path="permissions" element={<WorkspaceCeilingPage />} />
               <Route path="products" element={<WorkspaceProductsPage />} />
               <Route path="orders" element={<SupplyOrdersPage />} />
               <Route path="receiving" element={<ReceivingPage />} />
@@ -110,6 +133,7 @@ export function AppRouter({ isBootstrapping }: { isBootstrapping: boolean }) {
             </Route>
           </Route>
         </Route>
+      </Route>
       </Route>
 
       <Route path="*" element={<Navigate to="/home/dashboard" replace />} />

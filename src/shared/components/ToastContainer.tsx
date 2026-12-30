@@ -1,4 +1,6 @@
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useUiStore, type Toast } from '@core/ui/ui.store';
 
 const STYLES: Record<Toast['type'], string> = {
@@ -21,7 +23,9 @@ function ToastItem({ toast }: { toast: Toast }) {
 
   return (
     <div
-      className={`flex items-start gap-3 w-80 sm:w-96 p-4 rounded-xl border-l-4 shadow-lg ${STYLES[toast.type]}`}
+      role={toast.type === 'error' ? 'alert' : 'status'}
+      aria-atomic="true"
+      className={`flex items-start gap-3 w-full p-4 rounded-xl border-l-4 shadow-lg ${STYLES[toast.type]}`}
     >
       <Icon size={18} className="shrink-0 mt-0.5" />
       <div className="flex-1 min-w-0">
@@ -42,13 +46,27 @@ function ToastItem({ toast }: { toast: Toast }) {
 
 export function ToastContainer() {
   const toasts = useUiStore((s) => s.toasts);
-  if (toasts.length === 0) return null;
+  const hasToasts = toasts.length > 0;
+  const [target, setTarget] = useState<HTMLElement>(document.body);
+  useEffect(() => {
+    if (!hasToasts) return;
+    // A modal dialog occupies the browser's top layer, above any z-index on body.
+    const syncTarget = () => {
+      const dialogs = document.querySelectorAll<HTMLDialogElement>('dialog:modal');
+      setTarget(dialogs.item(dialogs.length - 1) ?? document.body);
+    };
+    syncTarget();
+    const observer = new MutationObserver(syncTarget);
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+    return () => observer.disconnect();
+  }, [hasToasts]);
+  if (!hasToasts) return null;
 
-  return (
-    <div className="fixed bottom-4 right-4 z-[1200] flex flex-col gap-2">
+  return createPortal(
+    <div aria-label="Thông báo" className="fixed bottom-4 right-4 z-[1200] flex w-[calc(100vw-32px)] max-w-96 flex-col gap-2">
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} />
       ))}
-    </div>
+    </div>, target,
   );
 }

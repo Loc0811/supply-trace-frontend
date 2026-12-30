@@ -6,19 +6,31 @@
   --font-manrope: "Manrope", ui-sans-serif, system-ui, sans-serif;
   --font-inter: "Inter", ui-sans-serif, system-ui, sans-serif;
 
-  /* Preserved visual identity from legacy organic-traceability-frontend */
-  --color-primary: #00b884;
-  --color-primary-dark: #00956b;
-  --color-primary-container: #e6f7f1;
-  --color-surface: #f4f7f6;
+  /* Supply Trace V2 — shared by Auth, forms and App Shell. */
+  --color-primary: #f2b740;
+  --color-primary-dark: #e8aa2a;
+  --color-primary-active: #d99b21;
+  --color-primary-container: #fff0ca;
+  --color-on-primary: #322b24;
+  --color-link: #805209;
+  --color-error: #b42318;
+  --color-surface: #fbf8f1;
   --color-surface-container-low: #ffffff;
   --color-surface-container-lowest: #ffffff;
-  --color-surface-container-high: #ebefee;
-  --color-surface-container-highest: #e1e7e5;
-  --color-inverse-surface: #11211b;
-  --color-on-surface: #1a1c1c;
-  --color-on-surface-variant: #5f6368;
-  --color-outline-variant: #d9e0de;
+  --color-surface-container-high: #f3efe9;
+  --color-surface-container-highest: #e6dfd5;
+  --color-inverse-surface: #322b24;
+  --color-on-surface: #322b24;
+  --color-on-surface-variant: #685f54;
+  --color-outline-variant: #e6dfd5;
+  --color-outline-strong: #d6cdbf;
+  --color-control-outline: #cfc5b6;
+  --color-surface-container: #f6f2eb;
+  --color-sidebar-text: #f4ece2;
+  --color-sidebar-muted: #c7b7a3;
+  --color-sidebar-hover: #493d32;
+  --color-sidebar-active: #4f402c;
+  --color-sidebar-border: #675645;
 }
 
 @layer utilities {
@@ -53,10 +65,8 @@
     -webkit-font-smoothing: antialiased;
   }
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-manrope);
+    font-family: var(--font-inter);
   }
-}
-
-.sidebar-gradient {
-  background: radial-gradient(circle at top left, rgba(0, 184, 132, 0.16) 0%, transparent 70%);
+  button:enabled, select:enabled { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-link); outline-offset: 3px; }
 }
