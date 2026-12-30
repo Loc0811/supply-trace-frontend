@@ -3,7 +3,7 @@ import { Input } from '@shared/components';
 import type { UnitView, WorkspaceProduct } from '../types';
 import { ProductDialog, type ProductFormProps, type ProductValues } from './ProductDialog';
 
-const publicFields = [
+export const publicFields = [
   ['grade', 'Phân hạng'], ['variety', 'Giống'], ['origin', 'Xuất xứ'], ['packaging', 'Đóng gói'],
   ['netWeight', 'Khối lượng tịnh'], ['ingredients', 'Thành phần'],
   ['storageInstructions', 'Hướng dẫn bảo quản'], ['certificationStandard', 'Tiêu chuẩn chứng nhận'],

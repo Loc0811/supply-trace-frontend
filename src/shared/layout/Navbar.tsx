@@ -49,6 +49,7 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
     : workspace && location.pathname.endsWith('/permissions') ? `${workspace.name} / Giới hạn quyền`
     : workspace && location.pathname.endsWith('/products') ? `${workspace.name} / Sản phẩm`
     : workspace && location.pathname.endsWith('/product-mappings') ? `${workspace.name} / Liên kết sản phẩm`
+    : workspace && location.pathname.endsWith('/orders') ? `${workspace.name} / Đơn cung cấp`
     : `${workspace?.name ?? (location.pathname.startsWith('/admin') ? 'Quản trị hệ thống' : 'Công ty')} / Supply Trace`;
   return <header className="relative z-40 flex h-[72px] shrink-0 items-center justify-between gap-2 border-b border-outline-variant bg-surface-container-low px-3 lg:px-8">
     <div className="flex min-w-0 items-center gap-3">
