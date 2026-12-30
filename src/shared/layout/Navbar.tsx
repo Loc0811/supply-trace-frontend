@@ -35,6 +35,8 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
     : location.pathname === '/home/members' ? 'Công ty / Vai trò công ty'
     : location.pathname === '/home/locations' ? 'Công ty / Địa điểm'
     : location.pathname === '/home/supplier/products' ? 'Công ty / Sản phẩm cung cấp'
+    : location.pathname === '/home/supplier/production' && new URLSearchParams(location.search).get('tab') === 'journals'
+      ? 'Công ty / Chu kỳ sản xuất / Nhật ký'
     : location.pathname === '/home/supplier/production' ? 'Công ty / Chu kỳ sản xuất'
     : location.pathname === '/home/supplier/activity-types' ? 'Công ty / Mẫu hoạt động'
     : location.pathname === '/home/dashboard' ? 'Công ty / Tổng quan'

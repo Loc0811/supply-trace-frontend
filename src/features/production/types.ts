@@ -33,6 +33,52 @@ export interface ActivityTypeVersion {
   createdAt: string;
 }
 
+export const journalStatuses = {
+  DRAFT: 'Bản nháp',
+  SUBMITTED: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Đã trả lại',
+} as const;
+
+export type JournalData = Record<string, string | number | boolean | null>;
+
+export interface JournalInput {
+  activityTypeVersionId: string;
+  occurredAt: string;
+  data: JournalData;
+  status: 'DRAFT' | 'SUBMITTED';
+  fileIds: string[];
+  amendmentReason?: string;
+}
+
+export interface JournalRevision {
+  id: string;
+  revisionNumber: number;
+  activityTypeVersionId: string;
+  occurredAt: string;
+  data: JournalData;
+  status: keyof typeof journalStatuses;
+  published: boolean;
+  submittedBy: string;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+  amendmentReason: string | null;
+  fileIds: string[];
+}
+
+export interface JournalView {
+  id: string;
+  productionCycleId: string;
+  latestRevision: JournalRevision;
+  publishedRevision: JournalRevision | null;
+}
+
+export interface JournalTemplate {
+  activity: ActivityType;
+  version: ActivityTypeVersion;
+}
+
 export const productionTypes: Record<ProductionType, string> = {
   CROP: 'Trồng trọt',
   LIVESTOCK: 'Chăn nuôi',

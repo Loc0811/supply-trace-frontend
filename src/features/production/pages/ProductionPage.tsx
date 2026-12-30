@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Plus, Search } from 'lucide-react';
 import { parseApiError } from '@core/api/problem';
@@ -11,6 +11,7 @@ import { normalizeSearchText } from '@shared/utils/search';
 import { useProductionCycles } from '../api/production.api';
 import { CycleForm } from '../components/CycleForm';
 import { ActivityTypeList } from '../components/ActivityTypeList';
+import { JournalList } from '../components/JournalList';
 import { cycleStatuses, productionTypes, type CycleStatus, type CycleView } from '../types';
 
 const pageSize = 5;
@@ -54,6 +55,7 @@ function CompanyCycles({ companyId }: { companyId: string }) {
   const locations = useLocations(companyId);
   const [params, setParams] = useSearchParams();
   const selectedId = params.get('cycle');
+  const journalTab = params.get('tab') === 'journals';
   const selected = cycles.data?.find((item) => item.id === selectedId);
   const [form, setForm] = useState<'create' | CycleView | null>(null);
   const [search, setSearch] = useState('');
@@ -109,13 +111,8 @@ function CompanyCycles({ companyId }: { companyId: string }) {
       </Link> },
   ];
 
-  if (selectedId && cycles.isPending) return <LoadingSpinner label="Đang tải chu kỳ..." />;
-  return <>
-    {lookupError && <Button variant="secondary" className="mb-4" onClick={() => {
-      if (products.isError) void products.refetch();
-      if (locations.isError) void locations.refetch();
-    }}>Tải lại danh mục</Button>}
-    {selected && cycles.isSuccess ? <>
+  const tabClass = 'border-b-[3px] border-transparent py-3 font-semibold text-on-surface-variant aria-[current=page]:border-primary aria-[current=page]:font-bold aria-[current=page]:text-link';
+  const renderHeader = (action: ReactNode) => selected && <>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-4">
@@ -124,15 +121,30 @@ function CompanyCycles({ companyId }: { companyId: string }) {
           </div>
           <p className="mt-3 text-[15px] wrap-anywhere text-on-surface-variant">{companyName} / Chi tiết chu kỳ sản xuất</p>
         </div>
-        {selected.status === 'ACTIVE' && <Button className="min-h-11 w-full sm:w-60" disabled={!ready}
-          onClick={() => setForm(selected)}>Chỉnh sửa chu kỳ</Button>}
+        {selected.status === 'ACTIVE' && action}
       </header>
       <div className="mt-6 mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant">
-        <h2 className="border-b-[3px] border-primary py-3 font-bold text-link">Thông tin chu kỳ</h2>
+        <nav aria-label="Chi tiết chu kỳ" className="flex flex-wrap gap-x-4 text-sm sm:gap-x-8 sm:text-base">
+          <Link to={`?cycle=${selected.id}`} aria-current={!journalTab ? 'page' : undefined} className={tabClass}>Thông tin chu kỳ</Link>
+          <Link to={`?cycle=${selected.id}&tab=journals`} aria-current={journalTab ? 'page' : undefined} className={tabClass}>Nhật ký sản xuất</Link>
+        </nav>
         <Link to="." className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-link hover:underline">
           <ArrowLeft size={16} aria-hidden="true" />Danh sách chu kỳ
         </Link>
       </div>
+  </>;
+
+  if (selectedId && cycles.isPending) return <LoadingSpinner label="Đang tải chu kỳ..." />;
+  if (selected && cycles.isSuccess && journalTab) return <JournalList key={selected.id} companyId={companyId}
+    cycle={selected} locationName={locationName(selected)} renderHeader={renderHeader} />;
+  return <>
+    {lookupError && <Button variant="secondary" className="mb-4" onClick={() => {
+      if (products.isError) void products.refetch();
+      if (locations.isError) void locations.refetch();
+    }}>Tải lại danh mục</Button>}
+    {selected && cycles.isSuccess ? <>
+      {renderHeader(<Button className="min-h-11 w-full sm:w-60" disabled={!ready}
+        onClick={() => setForm(selected)}>Chỉnh sửa chu kỳ</Button>)}
       <div className="grid gap-6 md:grid-cols-2">
         <InfoCard title="Sản phẩm và vùng sản xuất" rows={[
           ['Sản phẩm cung cấp', product ? `${product.code} • ${product.name}` : '—'],
