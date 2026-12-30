@@ -29,3 +29,26 @@ export interface LocationUpdate extends Partial<LocationCreate> {
   status?: LocationView['status'];
   clearCoordinates?: boolean;
 }
+
+export interface Product {
+  id: string;
+  code: string;
+  name: string;
+  status: 'ACTIVE' | 'INACTIVE';
+  version: number;
+}
+
+export interface SupplierProduct extends Product {
+  companyId: string;
+  description: string | null;
+}
+
+export interface WorkspaceProduct extends Product {
+  workspaceId: string;
+  unitId: string;
+  specification: Record<string, unknown>;
+}
+
+export type ProductPayload<T extends Product> = Omit<T, 'id' | 'version' | 'companyId' | 'workspaceId' | 'status'> & {
+  status?: Product['status'];
+};

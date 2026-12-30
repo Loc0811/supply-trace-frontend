@@ -1,22 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@core/api/client';
 import { getSessionVersion } from '@core/api/tokens';
-import type { PageResponse } from '@shared/types/common';
+import { readPages } from './catalogPages';
 import type { LocationCreate, LocationUpdate, LocationView, UnitView } from '../types';
 
 const path = (companyId: string) => `/companies/${companyId}/locations`;
 const locationKey = (companyId: string) => ['company', companyId, 'locations'] as const;
-
-// Neither endpoint supports server-side search. Read all pages before filtering.
-async function readPages<T extends { id: string }>(url: string, signal: AbortSignal): Promise<T[]> {
-  const items = new Map<string, T>();
-  for (let page = 0; page < 20; page++) {
-    const { data } = await apiClient.get<PageResponse<T>>(url, { params: { page, size: 100 }, signal });
-    data.content.forEach((item) => items.set(item.id, item));
-    if (page + 1 >= data.totalPages) return [...items.values()];
-  }
-  throw new Error('Chưa thể tải đầy đủ danh mục.');
-}
 
 export function useUnits() {
   return useQuery({

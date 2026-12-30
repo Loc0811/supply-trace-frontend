@@ -95,7 +95,7 @@ export function NavigationDrawer({ activeWorkspace, activeWorkspaceId, companyNa
             <MenuLink to={`${workspaceBase}/partners`} onNavigate={onNavigate}>Đối tác và thành viên</MenuLink>
             <MenuLink to={`${workspaceBase}/roles`} onNavigate={onNavigate}>Vai trò không gian</MenuLink>
             <MenuLink to={`${workspaceBase}/permissions`} onNavigate={onNavigate}>Giới hạn quyền</MenuLink>
-            <MenuLink to={`${workspaceBase}/products`} onNavigate={onNavigate}>Sản phẩm và liên kết</MenuLink>
+            <MenuLink to={`${workspaceBase}/products`} onNavigate={onNavigate}>Sản phẩm</MenuLink>
             <MenuLink to={`${workspaceBase}/orders`} onNavigate={onNavigate}>Đơn cung cấp</MenuLink>
             <MenuLink to={`${workspaceBase}/receiving`} onNavigate={onNavigate}>Nhập kho</MenuLink>
             <MenuLink to={`${workspaceBase}/trace`} onNavigate={onNavigate}>Truy xuất QR</MenuLink>
