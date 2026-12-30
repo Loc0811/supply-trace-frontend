@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
 import { Paperclip, X } from 'lucide-react';
 import { parseApiError } from '@core/api/problem';
 import { getSessionVersion } from '@core/api/tokens';
@@ -232,7 +231,6 @@ export function DynamicJournalForm({ companyId, cycle, locationName, activities,
           </div>)}
         </dl>
         <p className="text-sm leading-6 text-on-surface-variant">Kiểm tra thời gian và nội dung hoạt động trước khi nộp bản ghi cho người duyệt.</p>
-        <Link to="/home/supplier/activity-types" target="_blank" rel="noopener" className="mt-5 block text-sm font-semibold text-link hover:underline">Quản lý mẫu hoạt động</Link>
       </aside>
     </div>
   </form>;

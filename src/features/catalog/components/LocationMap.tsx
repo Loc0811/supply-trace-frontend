@@ -11,9 +11,9 @@ interface MapProps {
 }
 
 const layers = [
-  import.meta.env.VITE_OSM_TILE_URL?.trim() || 'https://tile.openstreetmap.de/{z}/{x}/{y}.png',
-  'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-];
+  import.meta.env.VITE_OSM_TILE_URL?.trim(),
+  import.meta.env.VITE_OSM_TILE_BACKUP_URL?.trim(),
+].filter((url): url is string => !!url);
 
 const pin = divIcon({
   className: '',
@@ -55,6 +55,9 @@ export default function LocationMap({ position, ...actions }: MapProps) {
   const [layer, setLayer] = useState(0);
   const loaded = useRef(false);
   const [failed, setFailed] = useState(false);
+  if (!layers.length) return <p role="status" className="text-sm text-on-surface-variant">
+    Chưa cấu hình bản đồ. Bạn vẫn có thể nhập tọa độ thủ công.
+  </p>;
   return <div className="min-w-0 space-y-4 text-[13px] text-on-surface-variant">
     <MapContainer center={position ?? [16, 106]} zoom={position ? 15 : 5} zoomControl={false} scrollWheelZoom attributionControl={false}
       className="isolate h-72 w-full rounded-md border border-outline-variant sm:h-[453px]">
@@ -64,7 +67,7 @@ export default function LocationMap({ position, ...actions }: MapProps) {
           tileload: () => { loaded.current = true; setFailed(false); },
           load: () => {
             if (loaded.current) return;
-            if (layer === 0) setLayer(1);
+            if (layer + 1 < layers.length) setLayer(layer + 1);
             else setFailed(true);
           },
         }} />

@@ -44,3 +44,22 @@ export interface CertificateView {
   revokedAt: string | null;
   revocationReason: string | null;
 }
+
+export type ExtractionResult = Pick<CertificateRevision, 'number' | 'name' | 'issuer' | 'scopeDescription' | 'validFrom' | 'validUntil'>;
+
+export interface ExtractionJobView {
+  jobId: string;
+  fileId: string;
+  status: 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+  result: ExtractionResult | null;
+  errorCode: string | null;
+  attemptCount: number;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface CertificatePdf {
+  file: File | null;
+  fileId: string | null;
+  jobId?: string;
+}

@@ -11,7 +11,7 @@ export interface AddressSuggestion {
   longitude: number;
 }
 
-const searchUrl = import.meta.env.VITE_PHOTON_SEARCH_URL?.trim() || 'https://photon.komoot.io/api/';
+const searchUrl = import.meta.env.VITE_PHOTON_SEARCH_URL?.trim();
 
 async function photon(url: URL, signal: AbortSignal): Promise<PhotonFeature[]> {
   url.searchParams.set('lang', 'default');
@@ -32,6 +32,7 @@ function addressLabel(p: PhotonFeature['properties']) {
 }
 
 export async function reverseAddress(latitude: number, longitude: number, signal: AbortSignal) {
+  if (!searchUrl) throw new Error('Chưa cấu hình dịch vụ tra cứu địa chỉ.');
   const url = new URL(searchUrl, window.location.origin);
   url.pathname = url.pathname.replace(/\/api\/?$/, '/reverse');
   url.searchParams.set('lat', latitude.toFixed(6));
@@ -42,6 +43,7 @@ export async function reverseAddress(latitude: number, longitude: number, signal
 }
 
 async function searchAddresses(query: string, signal: AbortSignal) {
+  if (!searchUrl) throw new Error('Chưa cấu hình dịch vụ tra cứu địa chỉ.');
   const url = new URL(searchUrl, window.location.origin);
   url.searchParams.set('q', query);
   url.searchParams.set('countrycode', 'vn');

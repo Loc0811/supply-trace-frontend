@@ -6,57 +6,20 @@ import { useUiStore } from '@core/ui/ui.store';
 import { useCompanyQuery } from '@features/company';
 import { Button, Input, Pagination, Select, Table, type TableColumn } from '@shared/components';
 import { normalizeSearchText } from '@shared/utils/search';
+import { forgetExtraction, savedExtraction } from '../api/extraction.api';
 import { useCertificates } from '../api/certificates.api';
-import { CertificateDialog, CertificateForm, PdfUploadDialog, type VerifiedPdf } from '../components/CertificateForm';
-import { certificateStatuses, type CertificateView } from '../types';
+import { CertificateForm, PdfUploadDialog } from '../components/CertificateForm';
+import { CertificateReviewPanel, CertificateStatus } from '../components/CertificateReviewPanel';
+import { certificateStatuses, type CertificatePdf, type CertificateView } from '../types';
 
 const pageSize = 5;
 const dateLabel = (date: string | null) => date ? date.split('-').reverse().join('/') : '—';
 const statusOf = (item: CertificateView) => item.status === 'REVOKED' ? 'REVOKED' : item.latestRevision.reviewStatus;
-const statusColors = {
-  DRAFT: 'bg-surface-container-high text-on-surface-variant',
-  SUBMITTED: 'bg-primary-container text-link',
-  APPROVED: 'bg-emerald-50 text-emerald-800',
-  REJECTED: 'bg-red-50 text-error',
-  REVOKED: 'bg-red-50 text-error',
-};
-
-function CertificateStatus({ item }: { item: CertificateView }) {
-  const status = statusOf(item);
-  return <span className={`inline-flex rounded-md px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap ${statusColors[status]}`}>
-    {certificateStatuses[status]}
-  </span>;
-}
-
-function CertificateDetails({ item, onClose, onRevise }: { item: CertificateView; onClose: () => void; onRevise: () => void }) {
-  const revision = item.latestRevision;
-  const canRevise = item.status === 'ACTIVE' && (revision.reviewStatus === 'APPROVED' || revision.reviewStatus === 'REJECTED');
-  return <CertificateDialog title={revision.name} description={`Phiên bản ${revision.revisionNumber} • ${certificateStatuses[statusOf(item)]}`}
-    onClose={onClose} footer={<>
-      <Button variant="secondary" onClick={onClose}>Đóng</Button>
-      {canRevise && <Button onClick={onRevise}>Tạo phiên bản mới</Button>}
-    </>}>
-    <dl className="divide-y divide-outline-variant">
-      {[
-        ['Số hiệu', revision.number || '—'],
-        ['Đơn vị cấp', revision.issuer],
-        ['Phạm vi áp dụng', revision.scopeDescription],
-        ['Hiệu lực từ', dateLabel(revision.validFrom)],
-        ['Đến ngày', dateLabel(revision.validUntil)],
-        ['Ý kiến xét duyệt', revision.reviewNote],
-        ['Lý do thu hồi', item.revocationReason],
-      ].map(([label, value]) => value && <div key={label} className="py-3 first:pt-0 last:pb-0">
-        <dt className="text-sm text-on-surface-variant">{label}</dt>
-        <dd className="mt-1 font-semibold whitespace-pre-wrap wrap-anywhere">{value}</dd>
-      </div>)}
-    </dl>
-  </CertificateDialog>;
-}
 
 type View =
-  | { step: 'details'; certificate: CertificateView }
+  | { step: 'details'; id: string }
   | { step: 'upload'; certificate?: CertificateView }
-  | { step: 'form'; certificate?: CertificateView; pdf: VerifiedPdf };
+  | { step: 'form'; certificate?: CertificateView; pdf: CertificatePdf };
 
 export function CertificationsPage() {
   const companyId = useAuthStore((state) => state.actor?.company?.companyId);
@@ -72,14 +35,18 @@ function CompanyCertificates({ companyId }: { companyId: string }) {
   const [newest, setNewest] = useState(true);
   const [page, setPage] = useState(0);
   const forbidden = query.isError && parseApiError(query.error).status === 403;
-  const close = () => setView(null);
+  const [recovery, setRecovery] = useState(() => savedExtraction(companyId));
+  const close = () => {
+    setRecovery(savedExtraction(companyId));
+    setView(null);
+  };
 
   useEffect(() => {
     if (query.error) useUiStore.getState().toastError(forbidden ? 'Bạn không có quyền xem chứng nhận.' : 'Không tải được danh sách chứng nhận.');
   }, [query.error, forbidden]);
 
   useEffect(() => {
-    if (view?.step === 'form') document.getElementById('main-content')?.scrollTo({ top: 0 });
+    if (view?.step === 'form' || view?.step === 'details') document.getElementById('main-content')?.scrollTo({ top: 0 });
   }, [view?.step]);
 
   if (view?.step === 'form') return <CertificateForm companyId={companyId} certificate={view.certificate}
@@ -91,6 +58,19 @@ function CompanyCertificates({ companyId }: { companyId: string }) {
     }} />;
 
   const items = query.data ?? [];
+  const selected = view?.step === 'details' ? items.find((item) => item.id === view.id)
+    : view?.step === 'upload' ? view.certificate : undefined;
+  if (selected) return <>
+    <CertificateReviewPanel key={selected.latestRevision.id} companyId={companyId} item={selected} onClose={close}
+      onRevise={() => setView({ step: 'upload', certificate: selected })} />
+    {view?.step === 'upload' && <PdfUploadDialog companyId={companyId} title="Tạo phiên bản mới" certificateId={selected.id}
+      onClose={() => setView({ step: 'details', id: selected.id })}
+      onContinue={(pdf) => setView({ step: 'form', pdf, certificate: selected })} />}
+  </>;
+
+  const original = items.find((item) => item.id === recovery?.certificateId);
+  const canResume = !recovery?.certificateId || (original?.status === 'ACTIVE' &&
+    ['APPROVED', 'REJECTED'].includes(original.latestRevision.reviewStatus));
   const term = normalizeSearchText(search);
   const filtered = items.filter((item) => {
     if (status && statusOf(item) !== status) return false;
@@ -112,7 +92,9 @@ function CompanyCertificates({ companyId }: { companyId: string }) {
     { key: 'status', title: 'Trạng thái', render: (item) => <CertificateStatus item={item} /> },
     { key: 'actions', title: 'Thao tác', render: (item) =>
       <button type="button" className="min-h-11 text-sm font-bold whitespace-nowrap text-link hover:underline"
-        onClick={() => setView({ step: 'details', certificate: item })}>Xem chi tiết</button> },
+        onClick={() => setView({ step: 'details', id: item.id })}>
+        {statusOf(item) === 'SUBMITTED' ? 'Xét duyệt' : statusOf(item) === 'DRAFT' ? 'Xem bản nháp' : 'Xem chi tiết'}
+      </button> },
   ];
 
   return <>
@@ -125,6 +107,17 @@ function CompanyCertificates({ companyId }: { companyId: string }) {
         <Plus size={16} aria-hidden="true" />Thêm chứng chỉ
       </Button>
     </header>
+    {recovery && query.isSuccess && <aside className="mb-5 flex flex-wrap items-center gap-3 rounded-md border border-outline-variant bg-white p-4 text-sm">
+      <p className="min-w-40 flex-1 wrap-anywhere">{canResume
+        ? `Bạn có tác vụ đọc PDF chưa lưu${original ? ' cho ' + original.latestRevision.name : ''}.`
+        : 'Không thể tiếp tục tạo phiên bản cho chứng nhận này.'}</p>
+      <Button variant="secondary" onClick={() => {
+        forgetExtraction(companyId, recovery.jobId);
+        setRecovery(undefined);
+      }}>Bỏ theo dõi</Button>
+      {canResume && <Button onClick={() => setView({ step: 'form', certificate: original,
+        pdf: { file: null, fileId: recovery.fileId, jobId: recovery.jobId } })}>Tiếp tục đối chiếu</Button>}
+    </aside>}
     <section className="flex flex-col overflow-hidden rounded-md border border-outline-variant bg-white lg:min-h-[min(699px,calc(100dvh-240px))]">
       <div className="grid items-end gap-5 p-4 sm:p-6 md:grid-cols-[minmax(0,546fr)_minmax(190px,262fr)_minmax(160px,218fr)]">
         <div className="relative">
@@ -152,9 +145,7 @@ function CompanyCertificates({ companyId }: { companyId: string }) {
         <Pagination page={currentPage} totalPages={totalPages} onPageChange={setPage} />
       </footer>}
     </section>
-    {view?.step === 'details' && <CertificateDetails item={view.certificate} onClose={close}
-      onRevise={() => setView({ step: 'upload', certificate: view.certificate })} />}
-    {view?.step === 'upload' && <PdfUploadDialog companyId={companyId} title={view.certificate ? 'Tạo phiên bản mới' : 'Thêm chứng chỉ'}
-      onClose={close} onContinue={(pdf) => setView({ step: 'form', pdf, certificate: view.certificate })} />}
+    {view?.step === 'upload' && <PdfUploadDialog companyId={companyId} title="Thêm chứng chỉ"
+      onClose={close} onContinue={(pdf) => setView({ step: 'form', pdf })} />}
   </>;
 }
