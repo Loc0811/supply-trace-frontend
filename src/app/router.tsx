@@ -15,7 +15,7 @@ import {
   CompanyProfilePage,
   DashboardPage,
 } from '@features/company';
-import { WorkspaceCeilingPage, WorkspaceFindPage, WorkspaceListPage, WorkspaceOverviewPage, WorkspacePartnersPage } from '@features/workspaces';
+import { WorkspaceCeilingPage, WorkspaceFindPage, WorkspaceListPage, WorkspaceOverviewPage, WorkspacePartnersPage, WorkspaceRolesPage } from '@features/workspaces';
 import {
   LocationsPage,
   SupplierProductsPage,
@@ -114,6 +114,7 @@ export function AppRouter({ isBootstrapping, isRetryingSession, sessionError, re
               <Route index element={<Navigate to="overview" replace />} />
               <Route path="overview" element={<WorkspaceOverviewPage />} />
               <Route path="partners" element={<WorkspacePartnersPage />} />
+              <Route path="roles" element={<WorkspaceRolesPage />} />
               <Route path="permissions" element={<WorkspaceCeilingPage />} />
               <Route path="products" element={<WorkspaceProductsPage />} />
               <Route path="orders" element={<SupplyOrdersPage />} />

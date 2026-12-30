@@ -7,23 +7,10 @@ import { Button } from '@shared/components/Button';
 import { LoadingSpinner } from '@shared/components/LoadingSpinner';
 import { useWorkspacePartners, useWorkspacePermissionCatalog } from '../api/workspace.queries';
 import { useWorkspaceCeilingMutation } from '../api/useWorkspaceCeilingMutation';
-import { validateWorkspaceCeiling } from '../api/workspace.ceiling';
+import { hasRequiredBundle, validateWorkspaceCeiling, workspacePermissionNames as permissionNames } from '../api/workspace.ceiling';
 import { workspaceError } from '../api/workspace.errors';
 import type { Workspace } from '../types';
 import { WorkspaceQueryError } from './WorkspaceQueryError';
-
-const permissionNames: Record<string, string> = {
-  'WORKSPACE:mapping.request': 'Đề xuất liên kết sản phẩm',
-  'WORKSPACE:order.respond': 'Phản hồi đơn và gửi báo giá',
-  'WORKSPACE:order.manage': 'Quản lý đơn mua hàng',
-  'WORKSPACE:delivery.view': 'Xem lộ trình giao hàng',
-  'WORKSPACE:receipt.confirm': 'Xác nhận nhận hàng',
-  'WORKSPACE:inventory.view': 'Xem số lượng nhập kho',
-  'WORKSPACE:trace.publish': 'Công bố truy xuất',
-  'WORKSPACE:product.manage': 'Quản lý sản phẩm không gian',
-  'WORKSPACE:mapping.approve': 'Duyệt liên kết sản phẩm',
-  'WORKSPACE:settings.manage': 'Quản lý thiết lập không gian',
-};
 
 export function PermissionCeilingEditor({ workspace, companyId }: { workspace: Workspace; companyId: string }) {
   const partnersQuery = useWorkspacePartners(companyId, workspace.id);
@@ -35,7 +22,7 @@ export function PermissionCeilingEditor({ workspace, companyId }: { workspace: W
   const lock = useRef(false);
   const partners = (partnersQuery.data ?? []).filter((partner) => partner.company_id !== workspace.ownerCompanyId && partner.status !== 'LEFT');
   const catalog = catalogQuery.data ?? [];
-  const known = new Set(catalog.map((permission) => permission.code));
+  const byCode = new Map(catalog.map((permission) => [permission.code, permission]));
   const codes = [...new Set([...catalog.map((permission) => permission.code), ...partners.flatMap((partner) => Array.isArray(partner.permissions) ? partner.permissions : [])])];
   const order = Object.keys(permissionNames);
   codes.sort((a, b) => (order.includes(a) ? order.indexOf(a) : order.length) - (order.includes(b) ? order.indexOf(b) : order.length) || a.localeCompare(b));
@@ -89,22 +76,24 @@ export function PermissionCeilingEditor({ workspace, companyId }: { workspace: W
                 {partners.map((partner) => <th key={partner.id} scope="col" className="min-w-48 max-w-72 px-4 py-4 font-bold"><span className="block break-words">{partner.name}</span><span className="mt-1 block text-xs font-normal text-on-surface-variant">{partner.status === 'SUSPENDED' ? 'Tạm đình chỉ' : 'Đang hoạt động'}</span></th>)}
               </tr></thead>
               <tbody className="divide-y divide-outline-variant">{codes.map((code) => <tr key={code}>
-                <th scope="row" className="px-4 py-4 font-medium"><span className="block">{permissionNames[code] ?? catalog.find((permission) => permission.code === code)?.description ?? code}</span>{!known.has(code) && <span className="mt-1 block text-xs text-on-surface-variant">Không còn trong danh mục · Chỉ cho phép bỏ quyền</span>}</th>
+                <th scope="row" className="px-4 py-4 font-medium"><span className="block">{permissionNames[code] ?? byCode.get(code)?.description ?? code}</span>{!byCode.has(code) && <span className="mt-1 block text-xs text-on-surface-variant">Không còn trong danh mục · Chỉ cho phép bỏ quyền</span>}</th>
                 {partners.map((partner) => {
                   const loaded = Array.isArray(partner.permissions);
                   const selected = draft[partner.id] ?? (loaded ? partner.permissions : []);
                   const checked = selected.includes(code);
+                  const permission = byCode.get(code);
+                  const canGrant = permission && hasRequiredBundle(permission, partner.bundles);
                   return <td key={partner.id} className="px-4 py-2">
                     {partner.status !== 'ACTIVE' ? <span className="text-on-surface-variant">Tạm khóa</span> : !loaded ? <span className="text-on-surface-variant">Chưa có dữ liệu</span>
                       : <label className="flex min-h-11 cursor-pointer items-center gap-2.5 has-disabled:cursor-not-allowed has-disabled:text-on-surface-variant">
-                        <input type="checkbox" checked={checked} disabled={blocked || (!checked && (!known.has(code) || selected.length >= 100))}
+                        <input type="checkbox" checked={checked} disabled={blocked || (!checked && (!canGrant || selected.length >= 100))}
                           aria-label={`${permissionNames[code] ?? code} — ${partner.name}`} className="size-4 shrink-0 accent-primary disabled:cursor-not-allowed"
                           onChange={(event) => {
                             const grant = event.target.checked;
                             setValidation('');
                             setDraft((current) => {
                               const previous = current[partner.id] ?? partner.permissions;
-                              if (grant && (!known.has(code) || previous.length >= 100)) return current;
+                              if (grant && (!canGrant || previous.length >= 100)) return current;
                               return { ...current, [partner.id]: grant ? [...new Set([...previous, code])] : previous.filter((value) => value !== code) };
                             });
                           }} />{checked ? 'Cho phép' : 'Không cấp'}

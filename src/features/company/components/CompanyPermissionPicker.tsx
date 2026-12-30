@@ -25,7 +25,7 @@ const permissionNames: Record<string, string> = {
   'COMPANY:transport.drive': 'Thực hiện chuyến vận tải',
   'COMPANY:vehicle.manage': 'Quản lý phương tiện',
   'COMPANY:workspace.create': 'Tạo không gian làm việc',
-  'COMPANY:workspace.join': 'Gia nhập không gian làm việc',
+  'COMPANY:workspace.join': 'Gia nhập và quản lý nhân sự không gian',
 };
 
 const bundleNames: Record<BundleCode, string> = {

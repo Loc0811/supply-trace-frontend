@@ -52,9 +52,9 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `GET /api/v1/workspaces` | `PageResponse<{ id, name, description, status, owner_company_id, owner_company_name }>`; chỉ trả workspace `ACTIVE` công ty đang tham gia |
 | `GET /api/v1/workspaces/discover` | `PageResponse<{ id, name, description, owner_company_id, owner_company_name, created_at, partner_count, relation_status }>`; `relation_status`: `NONE` / `PENDING` / `ACTIVE` / `SUSPENDED`; `partner_count` đếm các công ty tham gia `ACTIVE` (gồm công ty chủ quản) |
 | `GET /api/v1/workspaces/my-join-requests` | `PageResponse<{ id, workspace_id, workspace_name, owner_company_name, message, status, created_at, reviewed_at }>`; `status`: `PENDING` / `APPROVED` / `REJECTED`; `message`, `reviewed_at` có thể `null` |
-| `GET /api/v1/workspaces/{workspaceId}/companies` | `PageResponse<{ id, company_id, name, status, joined_at, left_at, permissions: string[] }>` (`id` là `workspaceCompanyId`; `permissions` là giới hạn quyền hiện tại của công ty trong workspace) |
+| `GET /api/v1/workspaces/{workspaceId}/companies` | `PageResponse<{ id, company_id, name, status, joined_at, left_at, permissions: string[], bundles: BundleCode[] }>` (`id` là `workspaceCompanyId`, `permissions` là trần quyền trong workspace, `bundles` là các gói đang bật của từng công ty) |
 | `GET /api/v1/workspaces/{workspaceId}/join-requests` | `PageResponse<{ id, company_id, name, status, message, requested_by, created_at }>` |
-| `GET /api/v1/workspaces/{workspaceId}/members` | `PageResponse<{ id, company_membership_id, user_id, full_name, status }>` (`id` là `workspaceMembershipId`) |
+| `GET /api/v1/workspaces/{workspaceId}/members` | `PageResponse<{ id, company_membership_id, user_id, full_name, status, roles: Array<{ id, name, status }> }>` (`id` là `workspaceMembershipId`; trạng thái thành viên `ACTIVE` / `REVOKED`; chưa trả email) |
 | `GET /api/v1/workspaces/{workspaceId}/inventory/summary` | `{ label, groups: Array<{ workspace_product_id, product_code, product_name, unit_id, unit_code, unit_name, total_received_quantity }> }` |
 
 ---
@@ -76,7 +76,7 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `PATCH /api/v1/companies/{companyId}/roles/{roleId}` | `{ name?, status? }` | `200 RoleView` | `status: ACTIVE \| INACTIVE`; role mặc định không sửa được |
 | `PUT /api/v1/companies/{companyId}/roles/{roleId}/permissions` | `{ permissions: string[] }` | `204` | Ghi đè toàn bộ quyền của role |
 | `PUT /api/v1/companies/{companyId}/members/{membershipId}/roles` | `{ roleIds: UUID[] }` | `204` | Ghi đè danh sách role của thành viên công ty |
-| `GET /api/v1/workspaces/{workspaceId}/roles` | `?page&size` | `200 PageResponse<RoleView>` | Quản lý bởi `canManageWorkspacePeople` |
+| `GET /api/v1/workspaces/{workspaceId}/roles` | `?page&size` | `200 PageResponse<RoleView>` | Quản lý bởi `canManageWorkspacePeople`: công ty đang tham gia `ACTIVE` và người dùng có `COMPANY:workspace.join`; chỉ trả vai trò nội bộ của công ty mình. `RoleView` có `{ id, name, status, systemDefault, permissions }`, chưa có mô tả |
 | `POST /api/v1/workspaces/{workspaceId}/roles` | `{ name }` | `201 RoleView` | — |
 | `PATCH /api/v1/workspaces/{workspaceId}/roles/{roleId}` | `{ name?, status? }` | `200 RoleView` | — |
 | `PUT /api/v1/workspaces/{workspaceId}/roles/{roleId}/permissions` | `{ permissions: string[] }` | `204` | Quyền phải nằm trong ceiling của công ty tại workspace |
@@ -107,9 +107,10 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `PATCH /api/v1/workspaces/{workspaceId}` | `{ name?, description? }` | `200 WorkspaceView` | Đổi tên kích hoạt xóa cache Public QR |
 | `POST /api/v1/workspaces/{workspaceId}/join-requests` | `{ message? }` | `201 { id, status }` | Công ty khác xin vào workspace; đã có yêu cầu `PENDING` → `409`, detail `A pending join request already exists for this workspace.` |
 | `GET /api/v1/workspaces/{workspaceId}/join-requests` | `?page&size` | `200 PageResponse` | Trả `snake_case` |
-| `POST /api/v1/workspaces/{workspaceId}/join-requests/{requestId}/approve` | — | `204` | — |
+| `POST /api/v1/workspaces/{workspaceId}/join-requests/{requestId}/approve` | — | `204` | Khi duyệt, BE tự thêm người gửi (`requested_by`) vào thành viên workspace nếu người đó vẫn là nhân viên `ACTIVE` của công ty xin tham gia. |
 | `POST /api/v1/workspaces/{workspaceId}/join-requests/{requestId}/reject` | — | `204` | — |
-| `GET /api/v1/workspaces/{workspaceId}/companies` | `?page&size` | `200 PageResponse` | Trả `snake_case`; `id` là `workspaceCompanyId` |
+| `GET /api/v1/workspaces/{workspaceId}/companies` | `?page&size` | `200 PageResponse` | Trả `snake_case`, gồm `id` (`workspaceCompanyId`), `permissions` và `bundles: BundleCode[]` của từng công ty. |
+| `GET /api/v1/workspaces/{workspaceId}/my-permissions` | — | `200 string[]` | Trần quyền của chính công ty trong workspace. Yêu cầu `canManageWorkspacePeople` như màn Vai trò. Mảng rỗng khi công ty chưa được cấp quyền nào. |
 | `PUT /api/v1/workspaces/{workspaceId}/companies/{workspaceCompanyId}/permissions` | `{ permissions: string[] }` | `204` | Thiết lập trần quyền (ceiling) cho công ty đối tác |
 | `POST /api/v1/workspaces/{workspaceId}/companies/{workspaceCompanyId}/suspend` | — | `204` | — |
 | `POST /api/v1/workspaces/{workspaceId}/companies/{workspaceCompanyId}/remove` | — | `204` | — |

@@ -38,6 +38,7 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
     : location.pathname === '/home/workspaces' ? 'Không gian làm việc / Không gian của tôi'
     : workspace && location.pathname.endsWith('/overview') ? `${workspace.name} / Thông tin không gian`
     : workspace && location.pathname.endsWith('/partners') ? `${workspace.name} / Đối tác và thành viên`
+    : workspace && location.pathname.endsWith('/roles') ? `${workspace.name} / Vai trò không gian`
     : workspace && location.pathname.endsWith('/permissions') ? `${workspace.name} / Giới hạn quyền`
     : `${workspace?.name ?? (location.pathname.startsWith('/admin') ? 'Quản trị hệ thống' : 'Công ty')} / Supply Trace`;
   return <header className="relative z-40 flex h-[72px] shrink-0 items-center justify-between gap-2 border-b border-outline-variant bg-surface-container-low px-3 lg:px-8">

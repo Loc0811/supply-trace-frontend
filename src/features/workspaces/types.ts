@@ -63,6 +63,7 @@ export interface WorkspacePartner {
   joined_at: string;
   left_at: string | null;
   permissions: string[];
+  bundles: BundleCode[];
 }
 
 export interface WorkspaceIncomingRequest {
@@ -82,4 +83,30 @@ export interface WorkspacePermissionDefinition {
   scope: 'SYSTEM' | 'COMPANY' | 'WORKSPACE';
   description: string;
   bundle_code?: BundleCode | null;
+}
+
+export interface WorkspaceRole {
+  id: string;
+  name: string;
+  status: 'ACTIVE' | 'INACTIVE';
+  systemDefault: boolean;
+  permissions: string[];
+}
+
+/** id is workspaceMembershipId; company_membership_id is used only when adding. */
+export interface WorkspaceMember {
+  id: string;
+  company_membership_id: string;
+  user_id: string;
+  full_name: string;
+  status: 'ACTIVE' | 'REVOKED';
+  roles: Pick<WorkspaceRole, 'id' | 'name' | 'status'>[];
+}
+
+export interface WorkspaceEmployee {
+  id: string;
+  user_id: string;
+  full_name: string;
+  email: string;
+  status: 'ACTIVE' | 'SUSPENDED' | 'LEFT';
 }
