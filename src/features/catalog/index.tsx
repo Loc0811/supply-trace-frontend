@@ -1,20 +1,7 @@
 import { FeaturePlaceholder } from '@shared/components/FeaturePlaceholder';
 
-export function LocationsPage() {
-  return (
-    <FeaturePlaceholder
-      title="Địa điểm & Kho bãi"
-      description="Quản lý danh sách kho lấy hàng / kho nhận hàng kèm tọa độ bản đồ phục vụ định tuyến chuyến xe."
-      sprint="FE Sprint 2"
-      featurePath="src/features/catalog/"
-      endpoints={[
-        'GET /api/v1/companies/{companyId}/locations',
-        'POST /api/v1/companies/{companyId}/locations',
-        'GET /api/v1/units',
-      ]}
-    />
-  );
-}
+export { LocationsPage } from './pages/LocationsPage';
+export { useUnits } from './api/locations.api';
 
 export function SupplierProductsPage() {
   return (

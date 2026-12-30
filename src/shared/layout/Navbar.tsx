@@ -33,6 +33,7 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
   const breadcrumb = location.pathname.startsWith('/onboarding/company') || location.pathname === '/home/company/find' ? 'Công ty / Tìm công ty'
     : location.pathname === '/home/company' ? 'Công ty / Quản lý chung'
     : location.pathname === '/home/members' ? 'Công ty / Vai trò công ty'
+    : location.pathname === '/home/locations' ? 'Công ty / Địa điểm'
     : location.pathname === '/home/dashboard' ? 'Công ty / Tổng quan'
     : location.pathname === '/home/workspaces/find' ? 'Không gian làm việc / Tìm không gian'
     : location.pathname === '/home/workspaces' ? 'Không gian làm việc / Không gian của tôi'
