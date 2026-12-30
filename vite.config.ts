@@ -5,7 +5,7 @@ import { defineConfig, loadEnv } from 'vite';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const backendOrigin = env.VITE_DEV_PROXY_TARGET || 'http://127.0.0.1:8080';
+  const backendOrigin = env.VITE_DEV_PROXY_TARGET?.trim();
 
   return {
     plugins: [react(), tailwindcss()],
@@ -20,17 +20,12 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 5173,
-      proxy: {
-        '/api': {
-          target: backendOrigin,
-          changeOrigin: true,
+      ...(backendOrigin ? {
+        proxy: {
+          '/api': { target: backendOrigin, changeOrigin: true },
+          '/ws': { target: backendOrigin, changeOrigin: true, ws: true },
         },
-        '/ws': {
-          target: backendOrigin,
-          changeOrigin: true,
-          ws: true,
-        },
-      },
+      } : {}),
     },
   };
 });

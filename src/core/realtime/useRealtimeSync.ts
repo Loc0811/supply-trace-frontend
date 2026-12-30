@@ -8,6 +8,7 @@ export interface NotificationPushMessage {
   type: 'NOTIFICATION_CREATED';
   notification?: {
     id: string;
+    type?: string;
     title: string;
     body: string;
     targetType?: string;

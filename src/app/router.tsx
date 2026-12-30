@@ -20,6 +20,7 @@ import {
   LocationsPage,
   SupplierProductsPage,
   WorkspaceProductsPage,
+  ProductMappingsPage,
 } from '@features/catalog';
 import { ProductionPage } from '@features/production';
 import { CertificationsPage } from '@features/certifications';
@@ -92,6 +93,7 @@ export function AppRouter({ isBootstrapping, isRetryingSession, sessionError, re
               <Route element={<BundleGuard requiredBundles={['SUPPLY']} />}>
                 <Route path="supplier/products" element={<SupplierProductsPage />} />
                 <Route path="supplier/production" element={<ProductionPage />} />
+                <Route path="supplier/activity-types" element={<ProductionPage view="activity-types" />} />
                 <Route path="supplier/batches" element={<SupplierBatchesPage />} />
               </Route>
 
@@ -117,6 +119,7 @@ export function AppRouter({ isBootstrapping, isRetryingSession, sessionError, re
               <Route path="roles" element={<WorkspaceRolesPage />} />
               <Route path="permissions" element={<WorkspaceCeilingPage />} />
               <Route path="products" element={<WorkspaceProductsPage />} />
+              <Route path="product-mappings" element={<ProductMappingsPage />} />
               <Route path="orders" element={<SupplyOrdersPage />} />
               <Route path="receiving" element={<ReceivingPage />} />
               <Route path="trace" element={<WorkspaceTracePublicationsPage />} />

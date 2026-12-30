@@ -5,7 +5,7 @@ export type StompHandler<T = unknown> = (payload: T, raw: IMessage) => void;
 
 interface ManagedSubscription {
   destination: string;
-  handler: StompHandler;
+  handlers: Set<StompHandler>;
   stompSub: StompSubscription | null;
 }
 
@@ -26,7 +26,6 @@ class RealtimeStompManager {
   private subscriptions = new Map<string, ManagedSubscription>();
   private reconnectListeners = new Set<() => void>();
   private hasConnectedOnce = false;
-  private subCounter = 0;
 
   connect(): void {
     const token = getAccessToken();
@@ -50,6 +49,7 @@ class RealtimeStompManager {
         };
       },
       onConnect: () => {
+        if (this.client !== client) return;
         this.resubscribeAll();
         if (this.hasConnectedOnce) {
           this.reconnectListeners.forEach((cb) => cb());
@@ -57,6 +57,7 @@ class RealtimeStompManager {
         this.hasConnectedOnce = true;
       },
       onWebSocketClose: () => {
+        if (this.client !== client) return;
         this.subscriptions.forEach((entry) => {
           entry.stompSub = null;
         });
@@ -83,24 +84,20 @@ class RealtimeStompManager {
   }
 
   subscribe<T = unknown>(destination: string, handler: StompHandler<T>): () => void {
-    const id = `sub_${++this.subCounter}`;
-    const entry: ManagedSubscription = {
-      destination,
-      handler: handler as StompHandler,
-      stompSub: null,
-    };
-    this.subscriptions.set(id, entry);
-
-    if (this.client?.connected) {
-      this.attach(entry);
+    // Share one broker subscription per destination across local consumers.
+    let entry = this.subscriptions.get(destination);
+    if (!entry) {
+      entry = { destination, handlers: new Set(), stompSub: null };
+      this.subscriptions.set(destination, entry);
     }
+    const listener: StompHandler = (payload, raw) => handler(payload as T, raw);
+    entry.handlers.add(listener);
+    if (!entry.stompSub) this.attach(entry);
 
     return () => {
-      const existing = this.subscriptions.get(id);
-      if (existing?.stompSub) {
-        existing.stompSub.unsubscribe();
-      }
-      this.subscriptions.delete(id);
+      if (!entry.handlers.delete(listener) || entry.handlers.size) return;
+      this.subscriptions.delete(destination);
+      entry.stompSub?.unsubscribe();
     };
   }
 
@@ -119,13 +116,19 @@ class RealtimeStompManager {
 
   private attach(entry: ManagedSubscription): void {
     if (!this.client?.connected) return;
-    entry.stompSub?.unsubscribe();
     entry.stompSub = this.client.subscribe(entry.destination, (message) => {
+      let payload: unknown;
       try {
-        const parsed = message.body ? JSON.parse(message.body) : null;
-        entry.handler(parsed, message);
+        payload = message.body ? JSON.parse(message.body) : null;
       } catch {
-        entry.handler(message.body, message);
+        payload = message.body;
+      }
+      for (const handler of entry.handlers) {
+        try {
+          handler(payload, message);
+        } catch (error) {
+          reportError(error);
+        }
       }
     });
   }
