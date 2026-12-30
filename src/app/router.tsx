@@ -15,7 +15,7 @@ import {
   CompanyProfilePage,
   DashboardPage,
 } from '@features/company';
-import { WorkspaceListPage, WorkspaceOverviewPage } from '@features/workspaces';
+import { WorkspaceFindPage, WorkspaceListPage, WorkspaceOverviewPage } from '@features/workspaces';
 import {
   LocationsPage,
   SupplierProductsPage,
@@ -83,6 +83,7 @@ export function AppRouter({ isBootstrapping, isRetryingSession, sessionError, re
               <Route path="company/find" element={<CompanyOnboardingPage />} />
               <Route path="members" element={<CompanyRolesPage />} />
               <Route path="workspaces" element={<WorkspaceListPage />} />
+              <Route path="workspaces/find" element={<WorkspaceFindPage />} />
               <Route path="locations" element={<LocationsPage />} />
               <Route path="certifications" element={<CertificationsPage />} />
               <Route path="notifications" element={<NotificationsPage />} />
@@ -111,7 +112,7 @@ export function AppRouter({ isBootstrapping, isRetryingSession, sessionError, re
             {/* Active Workspace scope (UUID) */}
             <Route path="/workspaces/:workspaceId">
               <Route index element={<Navigate to="overview" replace />} />
-              <Route path="overview" element={<WorkspaceOverviewPage />} />
+              <Route path="overview" element={<WorkspaceOverviewPage />} />} />} />
               <Route path="products" element={<WorkspaceProductsPage />} />
               <Route path="orders" element={<SupplyOrdersPage />} />
               <Route path="receiving" element={<ReceivingPage />} />
@@ -136,3 +137,4 @@ export function AppRouter({ isBootstrapping, isRetryingSession, sessionError, re
     </Routes>
   );
 }
+

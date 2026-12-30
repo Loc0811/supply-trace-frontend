@@ -47,7 +47,7 @@ export function NavigationDrawer({ activeWorkspace, activeWorkspaceId, companyNa
   const logistics = Boolean(actor?.bundles.length);
   const admin = actor?.systemRoles.includes('SYSTEM_ADMIN');
   const activeGroup = pathname.startsWith('/onboarding/company') ? 'company' : pathname.startsWith('/admin') ? 'admin'
-    : pathname.startsWith('/workspaces/') || pathname === '/home/workspaces' ? 'workspace'
+    : pathname.startsWith('/workspaces/') || pathname.startsWith('/home/workspaces') ? 'workspace'
     : pathname === '/home/transport/market' ? 'market'
     : pathname.startsWith('/home/') && !['/home/dashboard', '/home/notifications'].includes(pathname) ? 'company' : null;
   const [expanded, setExpanded] = useState<string | null>(activeGroup);
@@ -92,6 +92,7 @@ export function NavigationDrawer({ activeWorkspace, activeWorkspaceId, companyNa
           <MenuLink to="/home/workspaces" onNavigate={onNavigate}>Không gian của tôi</MenuLink>
           {workspaceBase && activeWorkspace && <>
             <MenuLink to={`${workspaceBase}/overview`} onNavigate={onNavigate}>Đối tác và phân quyền</MenuLink>
+            <MenuLink to={`${workspaceBase}/permissions`} onNavigate={onNavigate}>Giới hạn quyền</MenuLink>
             <MenuLink to={`${workspaceBase}/products`} onNavigate={onNavigate}>Sản phẩm và liên kết</MenuLink>
             <MenuLink to={`${workspaceBase}/orders`} onNavigate={onNavigate}>Đơn cung cấp</MenuLink>
             <MenuLink to={`${workspaceBase}/receiving`} onNavigate={onNavigate}>Nhập kho</MenuLink>
@@ -114,3 +115,4 @@ export function NavigationDrawer({ activeWorkspace, activeWorkspaceId, companyNa
     <p className="mx-[22px] shrink-0 border-t border-sidebar-border px-1 pb-4 pt-4 text-xs leading-[15px] text-sidebar-muted">Trợ giúp và hướng dẫn</p>
   </div>;
 }
+

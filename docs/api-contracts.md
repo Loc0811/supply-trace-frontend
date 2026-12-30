@@ -49,8 +49,10 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `GET /api/v1/companies/{companyId}/bundles` | `Array<{ code, name, enabled }>` |
 | `GET /api/v1/companies/{companyId}/members` | `PageResponse<{ id, user_id, status, joined_at, left_at, email, full_name, roles: Array<{ id, name, status, is_system_default }> }>`; `roles` rỗng khi chưa gán vai trò, gồm cả vai trò `INACTIVE` đang được gán |
 | `GET /api/v1/companies/{companyId}/join-requests` | `PageResponse<{ id, user_id, message, status, created_at, reviewed_by, reviewed_at, full_name }>` |
-| `GET /api/v1/workspaces` | `PageResponse<{ id, name, description, status, owner_company_id }>` |
-| `GET /api/v1/workspaces/{workspaceId}/companies` | `PageResponse<{ id, company_id, name, status, joined_at, left_at }>` (`id` là `workspaceCompanyId`) |
+| `GET /api/v1/workspaces` | `PageResponse<{ id, name, description, status, owner_company_id, owner_company_name }>`; chỉ trả workspace `ACTIVE` công ty đang tham gia |
+| `GET /api/v1/workspaces/discover` | `PageResponse<{ id, name, description, owner_company_id, owner_company_name, created_at, partner_count, relation_status }>`; `relation_status`: `NONE` / `PENDING` / `ACTIVE` / `SUSPENDED`; `partner_count` đếm các công ty tham gia `ACTIVE` (gồm công ty chủ quản) |
+| `GET /api/v1/workspaces/my-join-requests` | `PageResponse<{ id, workspace_id, workspace_name, owner_company_name, message, status, created_at, reviewed_at }>`; `status`: `PENDING` / `APPROVED` / `REJECTED`; `message`, `reviewed_at` có thể `null` |
+| `GET /api/v1/workspaces/{workspaceId}/companies` | `PageResponse<{ id, company_id, name, status, joined_at, left_at, permissions: string[] }>` (`id` là `workspaceCompanyId`; `permissions` là giới hạn quyền hiện tại của công ty trong workspace) |
 | `GET /api/v1/workspaces/{workspaceId}/join-requests` | `PageResponse<{ id, company_id, name, status, message, requested_by, created_at }>` |
 | `GET /api/v1/workspaces/{workspaceId}/members` | `PageResponse<{ id, company_membership_id, user_id, full_name, status }>` (`id` là `workspaceMembershipId`) |
 | `GET /api/v1/workspaces/{workspaceId}/inventory/summary` | `{ label, groups: Array<{ workspace_product_id, product_code, product_name, unit_id, unit_code, unit_name, total_received_quantity }> }` |
@@ -99,9 +101,11 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `POST /api/v1/companies/{companyId}/bundles/{bundleCode}/enable` | — | `204` | `SUPPLY \| TRANSPORT \| DISTRIBUTION` |
 | `POST /api/v1/companies/{companyId}/bundles/{bundleCode}/disable` | — | `204` | Bị chặn `422` nếu còn nghiệp vụ mở |
 | `POST /api/v1/workspaces` | `{ name, description? }` | `201 WorkspaceView` | **`@Idempotent`**; cần bundle `DISTRIBUTION` |
-| `GET /api/v1/workspaces` | `?page&size` | `200 PageResponse` | Trả `snake_case`; **hiện chưa có `GET /workspaces/{workspaceId}`** |
+| `GET /api/v1/workspaces` | `?page&size` | `200 PageResponse` | Trả `snake_case`, gồm `owner_company_name`; **hiện chưa có `GET /workspaces/{workspaceId}`** |
+| `GET /api/v1/workspaces/discover` | `?q&page&size` | `200 PageResponse` | Workspace và công ty chủ quản phải `ACTIVE`, loại workspace công ty mình sở hữu; `q` tìm tên/mô tả/tên công ty hoặc UUID chính xác, không phân biệt hoa/thường với chuỗi văn bản; trả `relation_status` của công ty hiện tại; sắp xếp mới nhất trước |
+| `GET /api/v1/workspaces/my-join-requests` | `?page&size` | `200 PageResponse` | Lịch sử yêu cầu tham gia của công ty hiện tại; gồm tên workspace, công ty chủ quản và kết quả duyệt; sắp xếp mới nhất trước |
 | `PATCH /api/v1/workspaces/{workspaceId}` | `{ name?, description? }` | `200 WorkspaceView` | Đổi tên kích hoạt xóa cache Public QR |
-| `POST /api/v1/workspaces/{workspaceId}/join-requests` | `{ message? }` | `201 { id, status }` | Công ty khác xin vào workspace |
+| `POST /api/v1/workspaces/{workspaceId}/join-requests` | `{ message? }` | `201 { id, status }` | Công ty khác xin vào workspace; đã có yêu cầu `PENDING` → `409`, detail `A pending join request already exists for this workspace.` |
 | `GET /api/v1/workspaces/{workspaceId}/join-requests` | `?page&size` | `200 PageResponse` | Trả `snake_case` |
 | `POST /api/v1/workspaces/{workspaceId}/join-requests/{requestId}/approve` | — | `204` | — |
 | `POST /api/v1/workspaces/{workspaceId}/join-requests/{requestId}/reject` | — | `204` | — |
