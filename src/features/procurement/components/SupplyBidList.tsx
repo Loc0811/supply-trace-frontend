@@ -10,7 +10,8 @@ import { formatCurrencyVnd, formatDateTime } from '@shared/utils/format';
 import { bidError, useBidMutation, useSupplyBids } from '../api/bids.api';
 import { useSupplyCandidates } from '../api/invitations.api';
 import { SupplyBidForm } from './SupplyBidForm';
-import type { OrderScope, SupplyBid, SupplyBidRevision, SupplyOrder } from '../types';
+import { BidHistoryDetails } from './BidHistoryDetails';
+import type { OrderScope, SupplyBid, SupplyOrder } from '../types';
 
 const statusLabels: Record<string, string> = { SUBMITTED: 'Đã nộp', WITHDRAWN: 'Đã rút', SELECTED: 'Đã chọn', NOT_SELECTED: 'Không được chọn' };
 const localTime = (v: string | null) => v ? new Date(Date.parse(v) + 7 * 3600_000).toISOString().slice(0, 16) : '';
@@ -93,12 +94,6 @@ export function SupplyBidList({ scope, order, canManage }: { scope: OrderScope; 
 
   const names = (bid: SupplyBid) => mappings.data?.find((m) => m.supplierCompanyId === bid.supplierCompanyId && m.supplierProductId === bid.supplierProductId);
   const price = (value: number | null | undefined) => value == null ? 'Giá được ẩn' : formatCurrencyVnd(value);
-  const historyColumns: TableColumn<SupplyBidRevision>[] = [
-    { key: 'revision', title: 'Phiên bản', render: (r) => String(r.revisionNumber).padStart(2, '0') },
-    { key: 'price', title: 'Đơn giá', render: (r) => price(r.unitPrice) },
-    { key: 'date', title: 'Thời điểm', render: (r) => formatDateTime(r.submittedAt) },
-    { key: 'current', title: 'Hiệu lực', render: (r) => r.current ? 'Hiện tại' : 'Đã thay thế' },
-  ];
   const columns: TableColumn<SupplyBid>[] = [
     { key: 'supplier', title: 'Nhà cung cấp / Sản phẩm', render: (b) => {
       const name = names(b);
@@ -108,11 +103,7 @@ export function SupplyBidList({ scope, order, canManage }: { scope: OrderScope; 
     { key: 'price', title: 'Đơn giá', render: (b) => price(b.revisions.find((r) => r.current)?.unitPrice) },
     { key: 'date', title: 'Gửi lúc', render: (b) => formatDateTime(b.revisions.find((r) => r.current)?.submittedAt) },
     { key: 'status', title: 'Trạng thái', render: (b) => statusLabels[b.status] ?? b.status },
-    { key: 'history', title: 'Lịch sử', render: (b) => <details>
-      <summary className="cursor-pointer whitespace-nowrap text-link">{b.revisions.length} lần báo giá</summary>
-      <div className="mt-3 min-w-64"><Table caption="Các lần báo giá" columns={historyColumns}
-        dataSource={[...b.revisions].sort((a, b) => b.revisionNumber - a.revisionNumber)} rowKey={(r) => r.id} emptyText="Không có dữ liệu phiên bản được chia sẻ." /></div>
-    </details> },
+    { key: 'history', title: 'Lịch sử', render: (b) => <BidHistoryDetails revisions={b.revisions} /> },
   ];
   return <section aria-label="Đấu thầu cung cấp" className="mt-6 space-y-6">
     <div className="grid gap-4 md:grid-cols-3">
@@ -129,14 +120,14 @@ export function SupplyBidList({ scope, order, canManage }: { scope: OrderScope; 
     {supplier && own?.status === 'SUBMITTED' && open &&
       <Button variant="secondary" disabled={busy} onClick={() => setConfirm('withdraw')}>Rút báo giá</Button>}
     {supplier && !open && <p role="status" className="text-sm text-on-surface-variant">Phiên thầu đã đóng hoặc kết thúc. Bạn vẫn xem được lịch sử báo giá.</p>}
-    <div className="overflow-hidden rounded-md border border-outline-variant bg-white">
+    {!(canManage && reopen) && <div className="overflow-hidden rounded-md border border-outline-variant bg-white">
       <h2 className="p-5 text-lg font-semibold">{canManage ? 'Lịch sử nhận giá' : 'Các lần báo giá của công ty'}</h2>
       {bids.isError && parseApiError(bids.error).status === 403
         ? <p className="px-5 pb-5 text-sm text-on-surface-variant">Bạn không có quyền xem mục này.</p>
         : <Table caption="Danh sách báo giá" columns={columns} dataSource={rows} rowKey={(b) => b.id} loading={bids.isPending}
           error={bids.isError ? 'Chưa tải được báo giá.' : undefined} onRetry={() => void bids.refetch()} emptyText="Chưa có báo giá." />}
       <div className="px-5 pb-5"><Pagination page={page} totalPages={bids.data?.totalPages ?? 0} onPageChange={setPage} /></div>
-    </div>
+    </div>}
     {mappings.isError && <Button variant="secondary" onClick={() => void mappings.refetch()}>Tải lại liên kết sản phẩm</Button>}
     {workspaces.isError && <Button variant="secondary" onClick={() => void workspaces.refetch()}>Tải lại thông tin không gian</Button>}
     {canManage && order.status === 'OPEN_FOR_BIDDING' && <div className="space-y-4 rounded-md border border-outline-variant bg-white p-5">

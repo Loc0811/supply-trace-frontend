@@ -193,7 +193,7 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/reopen-bidding` | `{ bidDeadline, deliveryDeadline? }` | `200 OrderView` | — |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/award` | `{ bidId }` | `201 AwardView` | **`@Idempotent`**; path số ít `/award`; BE tự tạo batch |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/awards/{awardId}/revoke` | `{ reason, reopenMode, newBidDeadline?, newDeliveryDeadline? }` | `200 AwardView` | **`@Idempotent`**; `reopenMode: OPEN_DIRECT\|OPEN_FOR_BIDDING\|BIDDING_CLOSED` |
-| `GET /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/awards` | — | `200 List<AwardView>` | — |
+| `GET /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/awards` | `?page&size&sort` | `200 PageResponse<AwardView>` | Lịch sử `ACTIVE / REVOKED` kèm `batchId`, thời điểm lựa chọn, thời điểm và lý do thu hồi. Nhà cung cấp chỉ xem quyết định của công ty mình. |
 | `GET /api/v1/companies/{companyId}/batches` | `?page&size` | `200 PageResponse<BatchView>` | Không có `POST /batches`; lô do BE tạo khi award |
 | `GET /api/v1/companies/{companyId}/batches/{batchId}` | — | `200 BatchView` | — |
 | `GET /api/v1/workspaces/{workspaceId}/batches` | `?page&size` | `200 PageResponse<BatchView>` | Góc nhìn Workspace nhận hàng |

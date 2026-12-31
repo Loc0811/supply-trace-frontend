@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
 import { useAuthStore } from '@core/auth/auth.store';
 import { createIdempotencyKey } from '@core/api/idempotency';
 import { getSessionVersion } from '@core/api/tokens';
@@ -8,7 +7,7 @@ import { parseApiError } from '@core/api/problem';
 import { useUiStore } from '@core/ui/ui.store';
 import { Button, ConfirmModal, Input, LoadingSpinner, Pagination, Select, Table, type TableColumn } from '@shared/components';
 import { formatCurrencyVnd, formatDateTime, formatQuantity } from '@shared/utils/format';
-import { invitationError, useAcceptedInvitationAward, useInvitationMutation, useInvitations, useSupplyCandidates } from '../api/invitations.api';
+import { invitationError, useInvitationMutation, useInvitations, useSupplyCandidates } from '../api/invitations.api';
 import { shippingOptions, type InvitationAction, type OrderScope, type SupplyInvitation, type SupplyOrder } from '../types';
 
 const statuses = { PENDING: 'Chờ phản hồi', ACCEPTED: 'Đã chấp nhận', REJECTED: 'Đã từ chối', CANCELLED: 'Đã hủy', EXPIRED: 'Hết hạn' };
@@ -26,7 +25,6 @@ export function SupplyInvitationPanel({ scope, order, canManage }: {
   const latestInvitations = useInvitations(scope, order.id, 0);
   const candidates = useSupplyCandidates(scope, true);
   const mutation = useInvitationMutation(scope, order.id);
-  const award = useAcceptedInvitationAward(scope, order.id, order.status === 'AWARDED' || order.status === 'COMPLETED');
   const attempt = useRef<{ body: string; key: string } | null>(null);
   const acceptKeys = useRef(new Map<string, string>());
   const { register, watch, setValue, handleSubmit, setError, formState: { errors } } = useForm<Fields>({
@@ -48,7 +46,7 @@ export function SupplyInvitationPanel({ scope, order, canManage }: {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
-  const error = invitations.error || candidates.error || award.error;
+  const error = invitations.error || candidates.error;
   useEffect(() => {
     if (error) useUiStore.getState().toastError(invitationError(error));
   }, [error]);
@@ -176,12 +174,6 @@ export function SupplyInvitationPanel({ scope, order, canManage }: {
       <div className="px-4 pb-4"><Pagination page={page} totalPages={invitations.data?.totalPages ?? 0} onPageChange={setPage} /></div>
     </div>
     {candidates.isError && <Button variant="secondary" onClick={() => void candidates.refetch()}>Tải lại liên kết sản phẩm</Button>}
-    {award.isError && <Button variant="secondary" onClick={() => void award.refetch()}>Tải lại kết quả lời mời</Button>}
-    {award.data && <p role="status" className="rounded-md border border-outline-variant bg-white p-5 text-sm wrap-anywhere">
-      Lô hàng đã được tạo. Mã lô <strong>{award.data.batchId}</strong>.
-      {canRespond && award.data.supplierCompanyId === scope.companyId &&
-        <Link to="/home/supplier/batches" className="ml-2 text-link underline">Mở lô cung cấp</Link>}
-    </p>}
     <ConfirmModal isOpen={!!confirm} title={confirm?.action === 'accept' ? 'Chấp nhận lời mời?' : confirm?.action === 'reject' ? 'Từ chối lời mời?' : 'Hủy lời mời?'}
       description={confirm?.action === 'accept' ? 'Xác nhận cung cấp theo đơn giá và điều kiện của đơn. Hệ thống sẽ chọn nhà cung cấp và tạo lô hàng.' : 'Xác nhận thay đổi trạng thái lời mời cung cấp này.'}
       confirmLabel="Xác nhận" cancelLabel="Quay lại" variant={confirm?.action === 'accept' ? 'primary' : 'danger'}

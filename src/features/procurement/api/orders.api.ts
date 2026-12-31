@@ -67,6 +67,7 @@ export function useOrderMutation(scope: OrderScope) {
       await client.cancelQueries({ queryKey: detail });
       if (session !== getSessionVersion()) return;
       client.setQueryData(detail, order);
+      void client.invalidateQueries({ queryKey: detail, predicate: (query) => query.queryKey.length > detail.length });
       void client.invalidateQueries({ queryKey: [...key, 'list'] });
     },
     onError: (error, input, session) => {

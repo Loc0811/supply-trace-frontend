@@ -53,30 +53,10 @@ export function useInvitationMutation(scope: OrderScope, orderId: string) {
     },
     onSettled: (data, error, input, session) => {
       if (session !== getSessionVersion()) return;
-      if (data && input.action === 'accept' && 'batchId' in data) {
-        client.setQueryData([...key(scope, orderId), 'accepted-award'], data);
-      }
       if (data || error && [403, 404, 409, 422].includes(parseApiError(error).status)) {
         void client.invalidateQueries({ queryKey: ['company', scope.companyId, 'workspace', scope.workspaceId, 'supply-orders'] });
         if (input.action === 'accept') void client.invalidateQueries({ queryKey: ['company', scope.companyId, 'batches'] });
       }
-    },
-  });
-}
-
-export function useAcceptedInvitationAward(scope: OrderScope, orderId: string, enabled: boolean) {
-  return useQuery({
-    queryKey: [...key(scope, orderId), 'accepted-award'],
-    enabled, retry: false,
-    queryFn: async ({ signal }) => {
-      for (let page = 0; page < 20; page++) {
-        const { data } = await apiClient.get<PageResponse<SupplyAward>>(
-          `${path(scope, orderId)}/awards`, { signal, params: { page, size: 100 } });
-        const active = data.content.find((award) => award.status === 'ACTIVE' && award.invitationId);
-        if (active) return active;
-        if (page + 1 >= data.totalPages) return null;
-      }
-      throw new Error('Chưa tải được đầy đủ kết quả lời mời.');
     },
   });
 }

@@ -128,3 +128,14 @@ export type BidAction =
   | { action: 'submit'; payload: { supplierProductId: string; unitPrice: number } }
   | { action: 'withdraw' | 'close-bidding' }
   | { action: 'reopen-bidding'; payload: { bidDeadline: string; deliveryDeadline?: string } };
+
+export interface RevokeSupplyAward {
+  reason: string;
+  reopenMode: 'OPEN_DIRECT' | 'OPEN_FOR_BIDDING' | 'BIDDING_CLOSED';
+  newBidDeadline?: string;
+  newDeliveryDeadline?: string;
+}
+
+export type AwardAction =
+  | { action: 'award'; payload: { bidId: string }; attemptKey: string }
+  | { action: 'revoke'; id: string; payload: RevokeSupplyAward; attemptKey: string };

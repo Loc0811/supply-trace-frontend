@@ -8,9 +8,9 @@ import type { BidAction, OrderScope, SupplyBid, SupplyOrder } from '../types';
 const key = (s: OrderScope) => ['company', s.companyId, 'workspace', s.workspaceId, 'supply-orders'] as const;
 const path = (s: OrderScope, id: string) => `/workspaces/${s.workspaceId}/supply-orders/${id}`;
 
-export function useSupplyBids(scope: OrderScope, orderId: string, page: number) {
+export function useSupplyBids(scope: OrderScope, orderId: string, page: number, enabled = true) {
   return useQuery({
-    queryKey: [...key(scope), 'detail', orderId, 'bids', page], retry: false,
+    queryKey: [...key(scope), 'detail', orderId, 'bids', page], retry: false, enabled,
     queryFn: async ({ signal }) => {
       const params = new URLSearchParams({ page: String(page), size: '10' });
       params.append('sort', 'createdAt,desc');
