@@ -25,6 +25,7 @@ class RealtimeStompManager {
   private client: Client | null = null;
   private subscriptions = new Map<string, ManagedSubscription>();
   private reconnectListeners = new Set<() => void>();
+  private connectionListeners = new Set<(connected: boolean) => void>();
   private hasConnectedOnce = false;
 
   connect(): void {
@@ -51,6 +52,7 @@ class RealtimeStompManager {
       onConnect: () => {
         if (this.client !== client) return;
         this.resubscribeAll();
+        this.connectionListeners.forEach((cb) => cb(true));
         if (this.hasConnectedOnce) {
           this.reconnectListeners.forEach((cb) => cb());
         }
@@ -58,6 +60,7 @@ class RealtimeStompManager {
       },
       onWebSocketClose: () => {
         if (this.client !== client) return;
+        this.connectionListeners.forEach((cb) => cb(false));
         this.subscriptions.forEach((entry) => {
           entry.stompSub = null;
         });
@@ -72,6 +75,7 @@ class RealtimeStompManager {
   }
 
   disconnect(): void {
+    this.connectionListeners.forEach((cb) => cb(false));
     this.hasConnectedOnce = false;
     this.subscriptions.forEach((entry) => {
       entry.stompSub = null;
@@ -106,6 +110,12 @@ class RealtimeStompManager {
     return () => {
       this.reconnectListeners.delete(callback);
     };
+  }
+
+  onConnectionChange(callback: (connected: boolean) => void): () => void {
+    this.connectionListeners.add(callback);
+    callback(this.client?.connected ?? false);
+    return () => { this.connectionListeners.delete(callback); };
   }
 
   private resubscribeAll(): void {

@@ -100,6 +100,7 @@ export function NavigationDrawer({ activeWorkspace, activeWorkspaceId, companyNa
             <MenuLink to={`${workspaceBase}/product-mappings`} onNavigate={onNavigate}>Liên kết sản phẩm</MenuLink>
             <MenuLink to={`${workspaceBase}/orders`} onNavigate={onNavigate}>Đơn cung cấp</MenuLink>
             <MenuLink to={`${workspaceBase}/batches`} onNavigate={onNavigate}>Lô hàng</MenuLink>
+            <MenuLink to={`${workspaceBase}/trips`} onNavigate={onNavigate}>Chuyến giao hàng</MenuLink>
             <MenuLink to={`${workspaceBase}/receiving`} onNavigate={onNavigate}>Nhập kho</MenuLink>
             <MenuLink to={`${workspaceBase}/trace`} onNavigate={onNavigate}>Truy xuất QR</MenuLink>
           </>}
@@ -108,7 +109,7 @@ export function NavigationDrawer({ activeWorkspace, activeWorkspaceId, companyNa
           <button type="button" disabled className="flex min-h-11 items-center gap-3 px-3 text-left text-sm text-sidebar-muted disabled:cursor-not-allowed"><Truck size={20} aria-hidden="true" />Thị trường vận tải</button>
         </>}
         {transport && <MenuGroup label="Thị trường vận tải" icon={Truck} active={activeGroup === 'market'} open={expanded === 'market'} onToggle={() => toggle('market')}>
-          <MenuLink to="/home/transport/market" onNavigate={onNavigate}>Chuyến mở thầu</MenuLink>
+          <MenuLink to="/home/transport/market" onNavigate={onNavigate}>Sàn & lời mời vận tải</MenuLink>
         </MenuGroup>}
         {admin && <MenuGroup label="Quản trị hệ thống" icon={ShieldCheck} active={activeGroup === 'admin'} open={expanded === 'admin'} onToggle={() => toggle('admin')}>
           <MenuLink to="/admin/companies" onNavigate={onNavigate}>Công ty và tài khoản</MenuLink>

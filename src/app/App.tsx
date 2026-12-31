@@ -8,18 +8,18 @@ import { AUTH_LOGOUT_EVENT } from '@core/api/tokens';
 import { stompManager } from '@core/realtime/stompClient';
 
 export function App() {
-  const { isLoading, isFetching, error, refetch } = useBootstrapAuth();
   const queryClient = useQueryClient();
   useEffect(() => {
     const clear = () => { void queryClient.cancelQueries(); queryClient.clear(); stompManager.disconnect(); };
     window.addEventListener(AUTH_LOGOUT_EVENT, clear);
     return () => window.removeEventListener(AUTH_LOGOUT_EVENT, clear);
   }, [queryClient]);
+  const { isLoading } = useBootstrapAuth();
   useRealtimeSync();
 
   return (
     <>
-      <AppRouter isBootstrapping={isLoading} isRetryingSession={isFetching} sessionError={Boolean(error)} retrySession={() => void refetch()} />
+      <AppRouter isBootstrapping={isLoading} />
       <ToastContainer />
     </>
   );
