@@ -1,8 +1,13 @@
+import { useEffect, useState } from 'react';
 import { ArrowLeft, Check, Sprout } from 'lucide-react';
+import { getSessionVersion } from '@core/api/tokens';
+import { useUiStore } from '@core/ui/ui.store';
 import { workspaceProductFields } from '@features/catalog';
-import { Button, LoadingSpinner } from '@shared/components';
+import { Button, ConfirmModal, LoadingSpinner } from '@shared/components';
 import { formatDateTime, formatQuantity } from '@shared/utils/format';
-import { useOrderError, useOrderProduct, useSupplyOrder } from '../api/orders.api';
+import { orderErrorMessage, useOrderError, useOrderMutation, useOrderProduct, useSupplyOrder } from '../api/orders.api';
+import { SupplyOrderForm } from './SupplyOrderForm';
+import { SupplyInvitationPanel } from './SupplyInvitationPanel';
 import { orderStatuses, selectionMethods, shippingOptions, type OrderScope, type SupplyOrder } from '../types';
 
 const colors = {
@@ -47,14 +52,21 @@ function Fact({ label, value }: { label: string; value: string }) {
 interface Props {
   scope: OrderScope;
   orderId: string;
+  canManage: boolean;
   onBack: () => void;
 }
 
-export function OrderDetails({ scope, orderId, onBack }: Props) {
+export function OrderDetails({ scope, orderId, canManage, onBack }: Props) {
+  const [editing, setEditing] = useState<SupplyOrder['status'] | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const mutation = useOrderMutation(scope);
   const query = useSupplyOrder(scope, orderId);
   const { message, canRetry } = useOrderError(query.error, true);
   const { data: order } = query;
   const getProduct = useOrderProduct(scope, order ? [order] : []);
+  useEffect(() => {
+    document.getElementById('main-content')?.scrollTo({ top: 0 });
+  }, [editing]);
   const back = <Button variant="secondary" onClick={onBack}
     className="min-h-11 rounded-md! border border-outline-variant bg-white! enabled:hover:bg-surface! sm:w-[204px]">
     <ArrowLeft size={17} aria-hidden="true" />Về danh sách
@@ -67,6 +79,24 @@ export function OrderDetails({ scope, orderId, onBack }: Props) {
     {canRetry && <Button variant="secondary" onClick={() => void query.refetch()}>Thử lại</Button>}
   </section>;
 
+  const draft = order.status === 'DRAFT';
+  const direct = order.status === 'OPEN_DIRECT';
+  const actionable = canManage && order.status !== 'CANCELLED' && order.status !== 'COMPLETED';
+  if (actionable && editing === order.status && (draft || direct)) {
+    return <SupplyOrderForm scope={scope} order={order} onClose={() => setEditing(null)} onSaved={() => setEditing(null)} />;
+  }
+
+  function submit(action: 'publish' | 'cancel') {
+    mutation.mutate({ action, id: orderId }, {
+      onSettled: (_, error, _input, session) => {
+        if (session !== getSessionVersion()) return;
+        setCancelling(false);
+        const ui = useUiStore.getState();
+        if (error) ui.toastError(orderErrorMessage(error));
+        else ui.toastSuccess(action === 'cancel' ? 'Đã hủy đơn cung cấp.' : 'Đã phát hành đơn cung cấp.');
+      },
+    });
+  }
   const product = getProduct(order);
   const labels = new Map([['description', 'Mô tả'], ...workspaceProductFields].map(([key, label]) => [key, label]));
   const specs = Object.entries(product.specification ?? {}).filter(([, value]) => value != null && value !== '');
@@ -102,7 +132,20 @@ export function OrderDetails({ scope, orderId, onBack }: Props) {
         <Fact label="Hạn giao hàng" value={formatDateTime(order.deliveryDeadline)} />
       </dl>
       <OrderProgress order={order} />
+      {actionable && <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-outline-variant pt-5">
+        <Button className="mr-auto text-error" variant="secondary" disabled={mutation.isPending}
+          onClick={() => setCancelling(true)}>Hủy đơn</Button>
+        {(draft || direct) && <Button variant={draft ? 'secondary' : 'primary'} disabled={mutation.isPending}
+          onClick={() => setEditing(order.status)}>{draft ? 'Sửa bản nháp' : 'Chuyển sang đấu thầu'}</Button>}
+        {draft && <Button loading={mutation.isPending && mutation.variables?.action === 'publish'}
+          disabled={mutation.isPending} onClick={() => submit('publish')}>Phát hành đơn</Button>}
+        <ConfirmModal isOpen={cancelling} title="Hủy đơn cung cấp?" confirmLabel="Hủy đơn" cancelLabel="Giữ đơn"
+          description={`Đơn ${order.code} sẽ bị hủy. ${order.status === 'AWARDED' ? 'Lựa chọn nhà cung cấp và lô hàng liên quan cũng sẽ bị hủy. ' : ''}Bạn không thể hoàn tác thao tác này.`}
+          isPending={mutation.isPending} onClose={() => setCancelling(false)} onConfirm={() => submit('cancel')} />
+      </div>}
     </section>
+    {order.selectionMethod === 'DIRECT' && order.status !== 'DRAFT' &&
+      <SupplyInvitationPanel scope={scope} order={order} canManage={canManage} />}
     <section className="mt-6 rounded-md border border-outline-variant bg-white p-4 sm:p-7">
       <h2 className="text-[19px] font-bold">Thời hạn và thông tin sản phẩm</h2>
       <dl className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">

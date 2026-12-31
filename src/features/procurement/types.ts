@@ -43,3 +43,66 @@ export interface SupplyOrder {
   publishedAt: string | null;
   version: number;
 }
+
+export type OrderDraft = Pick<SupplyOrder, 'workspaceProductId' | 'selectionMethod' | 'shippingResponsibility'
+  | 'requestedQuantity' | 'bidDeadline' | 'deliveryDeadline'>;
+
+export type OrderAction =
+  | { action: 'create'; payload: OrderDraft; attemptKey: string }
+  | { action: 'update'; id: string; payload: OrderDraft }
+  | { action: 'switch-to-bidding'; id: string; payload: { bidDeadline: string; deliveryDeadline: string | null } }
+  | { action: 'publish' | 'cancel'; id: string };
+
+export interface SupplyInvitation {
+  id: string;
+  orderId: string;
+  supplierCompanyId: string;
+  supplierProductId: string;
+  offeredUnitPrice: number;
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | 'EXPIRED';
+  expiresAt: string;
+  respondedAt: string | null;
+}
+
+export interface SupplyAward {
+  id: string;
+  orderId: string;
+  supplierCompanyId: string;
+  supplierProductId: string;
+  invitationId: string | null;
+  bidId: string | null;
+  bidRevisionId: string | null;
+  unitPrice: number;
+  status: string;
+  selectedBy: string;
+  selectedAt: string;
+  batchId: string;
+  revokedBy: string | null;
+  revokedAt: string | null;
+  revocationReason: string | null;
+}
+
+export interface SupplyCandidate {
+  id: string;
+  supplierCompanyId: string;
+  supplierCompanyName: string;
+  supplierProductId: string;
+  supplierProductCode: string;
+  supplierProductName: string;
+  supplierProductStatus: string;
+  workspaceProductId: string | null;
+  workspaceProductStatus: string | null;
+  status: string;
+}
+
+export interface InvitationInput {
+  supplierCompanyId: string;
+  supplierProductId: string;
+  offeredUnitPrice: number;
+  expiresAt: string;
+}
+
+export type InvitationAction =
+  | { action: 'invite'; payload: InvitationInput; attemptKey: string }
+  | { action: 'accept'; id: string; attemptKey: string }
+  | { action: 'cancel' | 'reject'; id: string };

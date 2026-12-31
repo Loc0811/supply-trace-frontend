@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, ChevronDown, ChevronRight, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, ChevronDown, ChevronRight, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '@core/auth/auth.store';
-import { Button, Input, Pagination, Select, Table, type TableColumn } from '@shared/components';
+import { useUiStore } from '@core/ui/ui.store';
+import { useWorkspaceList } from '@features/workspaces';
+import { Button, Input, LoadingSpinner, Pagination, Select, Table, type TableColumn } from '@shared/components';
 import { formatQuantity } from '@shared/utils/format';
 import { normalizeSearchText } from '@shared/utils/search';
 import { useOrderError, useOrderProduct, useSupplyOrders } from '../api/orders.api';
 import { OrderDetails, OrderStatus } from '../components/OrderDetails';
+import { SupplyOrderForm } from '../components/SupplyOrderForm';
 import { orderStatuses, selectionMethods, shippingOptions, type OrderScope, type SupplyOrder } from '../types';
 
 const pageSize = 7;
@@ -22,24 +25,48 @@ const options = (all: string, values: Record<string, string>) => [
 export function SupplyOrdersPage() {
   const { workspaceId } = useParams();
   const companyId = useAuthStore((state) => state.actor?.company?.companyId);
+  const hasDistribution = useAuthStore((state) => !!state.actor?.bundles.includes('DISTRIBUTION'));
+  const workspaces = useWorkspaceList(hasDistribution && companyId ? companyId : '');
+  const canManage = hasDistribution && workspaces.isSuccess && workspaces.data.some((item) =>
+    item.id === workspaceId && item.ownerCompanyId === companyId);
   const [params, setParams] = useSearchParams();
   const orderId = params.get('order');
+  const createRequested = hasDistribution && params.has('create') && !orderId;
+  const creating = canManage && createRequested;
+
+  useEffect(() => {
+    if (workspaces.error) useUiStore.getState().toastError('Không tải được thông tin không gian.');
+  }, [workspaces.error]);
 
   useEffect(() => {
     document.getElementById('main-content')?.scrollTo({ top: 0 });
-  }, [workspaceId, orderId]);
+  }, [workspaceId, orderId, creating]);
 
   if (!companyId || !workspaceId) return null;
   const scope = { companyId, workspaceId };
-  if (orderId) return <OrderDetails scope={scope} orderId={orderId} onBack={() => {
+  const key = `${companyId}:${workspaceId}`;
+  function finish(id?: string) {
     const next = new URLSearchParams(params);
-    next.delete('order');
+    next.delete('create');
+    if (id) next.set('order', id);
+    else next.delete('order');
     setParams(next, { replace: true });
-  }} />;
-  return <OrderList key={`${companyId}:${workspaceId}`} scope={scope} />;
+  }
+  if (createRequested && workspaces.isPending) {
+    return <LoadingSpinner label="Đang tải thông tin không gian..." />;
+  }
+  if (creating) return <SupplyOrderForm key={key} scope={scope} onClose={() => finish()} onSaved={finish} />;
+  return <>
+    {workspaces.isError && <Button className="mb-4" variant="secondary" onClick={() => void workspaces.refetch()}>
+      Tải lại thông tin không gian
+    </Button>}
+    {orderId
+      ? <OrderDetails key={`${key}:${orderId}`} scope={scope} orderId={orderId} canManage={canManage} onBack={() => finish()} />
+      : <OrderList key={key} scope={scope} canManage={canManage} />}
+  </>;
 }
 
-function OrderList({ scope }: { scope: OrderScope }) {
+function OrderList({ scope, canManage }: { scope: OrderScope; canManage: boolean }) {
   const [urlParams, setUrlParams] = useSearchParams();
   // Keep controlled fields synchronous while React Router transitions to the new URL.
   const [params, setParams] = useState(urlParams);
@@ -122,9 +149,16 @@ function OrderList({ scope }: { scope: OrderScope }) {
   ];
 
   return <>
-    <header className="mb-8">
-      <h1 className="text-3xl font-bold">Đơn cung cấp</h1>
-      <p className="mt-3 text-[15px] text-on-surface-variant">Theo dõi đơn mua hàng và chọn nhà cung cấp cho từng đơn.</p>
+    <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 className="text-3xl font-bold">Đơn cung cấp</h1>
+        <p className="mt-3 text-[15px] text-on-surface-variant">Theo dõi đơn mua hàng và chọn nhà cung cấp cho từng đơn.</p>
+      </div>
+      {canManage && <Button className="min-h-11 sm:w-[154px]" disabled={query.isError} onClick={() => {
+        const next = new URLSearchParams(params);
+        next.set('create', '1');
+        setUrlParams(next);
+      }}><Plus size={18} aria-hidden="true" />Tạo đơn mới</Button>}
     </header>
     <section className="overflow-hidden rounded-md border border-outline-variant bg-white">
       <div role="group" aria-label="Trạng thái đơn" className="custom-scrollbar flex justify-between gap-6 overflow-x-auto border-b border-outline-variant px-4 sm:px-6">

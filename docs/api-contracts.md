@@ -182,7 +182,7 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/switch-to-bidding` | `{ bidDeadline, deliveryDeadline? }` | `200 OrderView` | Chuyển đơn `DIRECT` sang mở thầu |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/cancel` | — | `200 OrderView` | — |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations` | `{ supplierCompanyId, supplierProductId, offeredUnitPrice, expiresAt }` | `201 InvitationView` | **`@Idempotent`** |
-| `GET /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations` | — | `200 List<InvitationView>` | — |
+| `GET /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations` | `?page&size&sort` | `200 PageResponse<InvitationView>` | Bên mua xem lịch sử, nhà cung cấp chỉ xem lời mời của công ty mình. |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations/{invitationId}/cancel` | — | `200 InvitationView` | — |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations/{invitationId}/accept` | — | `200 AwardView` | **`@Idempotent`**; BE tự sinh `batchId` nguyên tử |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations/{invitationId}/reject` | — | `200 InvitationView` | — |
