@@ -1,20 +1,9 @@
 import { FeaturePlaceholder } from '@shared/components/FeaturePlaceholder';
 
-export function SupplierBatchesPage() {
-  return (
-    <FeaturePlaceholder
-      title="Chuẩn bị Lô hàng (Supplier)"
-      description="Tạo lô cho đơn đã trúng thầu (đúng số lượng đặt 5.1), gắn chu kỳ sản xuất & chứng nhận hợp lệ, chốt sẵn sàng giao."
-      sprint="FE Sprint 3"
-      featurePath="src/features/batches/"
-      endpoints={[
-        'GET/POST /api/v1/companies/{companyId}/batches',
-        'POST /api/v1/companies/{companyId}/batches/{batchId}/certificates',
-        'POST /api/v1/companies/{companyId}/batches/{batchId}/ready',
-      ]}
-    />
-  );
-}
+export { SupplierBatchesPage } from './pages/SupplierBatchesPage';
+export { WorkspaceBatchesPage } from './pages/WorkspaceBatchesPage';
+export { useWorkspaceBatches, useWorkspaceBatch } from './api/batches.api';
+export type { BatchView } from './types';
 
 export function WorkspaceTracePublicationsPage() {
   return (

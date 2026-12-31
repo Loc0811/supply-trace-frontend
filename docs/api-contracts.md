@@ -182,25 +182,25 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/switch-to-bidding` | `{ bidDeadline, deliveryDeadline? }` | `200 OrderView` | Chuyển đơn `DIRECT` sang mở thầu |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/cancel` | — | `200 OrderView` | — |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations` | `{ supplierCompanyId, supplierProductId, offeredUnitPrice, expiresAt }` | `201 InvitationView` | **`@Idempotent`** |
-| `GET /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations` | — | `200 List<InvitationView>` | — |
+| `GET /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations` | `?page&size&sort` | `200 PageResponse<InvitationView>` | Bên mua xem lịch sử, nhà cung cấp chỉ xem lời mời của công ty mình. |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations/{invitationId}/cancel` | — | `200 InvitationView` | — |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations/{invitationId}/accept` | — | `200 AwardView` | **`@Idempotent`**; BE tự sinh `batchId` nguyên tử |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations/{invitationId}/reject` | — | `200 InvitationView` | — |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/bids` | `{ supplierProductId, unitPrice }` | `200 BidView` | Nộp mới hoặc sửa revision giá thầu kín |
-| `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/bids/withdraw` | — | `204` | — |
-| `GET /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/bids` | — | `200 List<BidView>` | Supplier chỉ thấy giá của chính công ty mình |
+| `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/bids/withdraw` | — | `200 BidView` | Chỉ rút khi đang nhận giá và báo giá còn `SUBMITTED`. Có thể nộp lại, giữ sản phẩm nguồn ban đầu. |
+| `GET /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/bids` | `?page&size&sort` | `200 PageResponse<BidView>` | Supplier chỉ thấy giá của chính công ty mình. `BidView.revisions` chứa `id, revisionNumber, unitPrice, current, submittedBy, submittedAt`. |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/close-bidding` | — | `200 OrderView` | — |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/reopen-bidding` | `{ bidDeadline, deliveryDeadline? }` | `200 OrderView` | — |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/award` | `{ bidId }` | `201 AwardView` | **`@Idempotent`**; path số ít `/award`; BE tự tạo batch |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/awards/{awardId}/revoke` | `{ reason, reopenMode, newBidDeadline?, newDeliveryDeadline? }` | `200 AwardView` | **`@Idempotent`**; `reopenMode: OPEN_DIRECT\|OPEN_FOR_BIDDING\|BIDDING_CLOSED` |
-| `GET /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/awards` | — | `200 List<AwardView>` | — |
+| `GET /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/awards` | `?page&size&sort` | `200 PageResponse<AwardView>` | Lịch sử `ACTIVE / REVOKED` kèm `batchId`, thời điểm lựa chọn, thời điểm và lý do thu hồi. Nhà cung cấp chỉ xem quyết định của công ty mình. |
 | `GET /api/v1/companies/{companyId}/batches` | `?page&size` | `200 PageResponse<BatchView>` | Không có `POST /batches`; lô do BE tạo khi award |
 | `GET /api/v1/companies/{companyId}/batches/{batchId}` | — | `200 BatchView` | — |
 | `GET /api/v1/workspaces/{workspaceId}/batches` | `?page&size` | `200 PageResponse<BatchView>` | Góc nhìn Workspace nhận hàng |
 | `GET /api/v1/workspaces/{workspaceId}/batches/{batchId}` | — | `200 BatchView` | — |
 | `PATCH /api/v1/companies/{companyId}/batches/{batchId}/preparation` | `{ productionCycleId?, preparedQuantity? }` | `200 BatchView` | — |
 | `PUT /api/v1/companies/{companyId}/batches/{batchId}/certificates` | `{ certificateRevisionIds: UUID[] }` | `200 BatchView` | Method là `PUT` (thay thế danh sách) |
-| `POST /api/v1/companies/{companyId}/batches/{batchId}/ready` | — | `200 BatchView` | Bắt buộc `preparedQuantity == requestedQuantity` (5.1) |
+| `POST /api/v1/companies/{companyId}/batches/{batchId}/ready` | — | `200 BatchView` | Bắt buộc `requestedQuantity <= preparedQuantity <= requestedQuantity * 1.1` (dự phòng hao hụt tối đa +10%). |
 
 ### 4.5 Transport & Receiving (FE Sprint 4)
 
