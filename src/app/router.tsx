@@ -43,23 +43,21 @@ import {
   AdminDltPage,
   AdminModerationPage,
 } from '@features/admin';
-import { SessionRecovery } from '@core/auth/SessionRecovery';
 import { LoadingSpinner } from '@shared/components/LoadingSpinner';
 import { Outlet } from 'react-router-dom';
 
-function SessionGate({ loading, error, retry, retrying }: { loading: boolean; error: boolean; retry: () => void; retrying: boolean }) {
-  if (error) return <SessionRecovery retry={retry} isRetrying={retrying} />;
+function SessionGate({ loading }: { loading: boolean }) {
   if (loading) return <LoadingSpinner fullScreen label="Đang tải phiên làm việc..." />;
   return <Outlet />;
 }
 
-export function AppRouter({ isBootstrapping, isRetryingSession, sessionError, retrySession }: { isBootstrapping: boolean; isRetryingSession: boolean; sessionError: boolean; retrySession: () => void }) {
+export function AppRouter({ isBootstrapping }: { isBootstrapping: boolean }) {
   return (
     <Routes>
       {/* Public routes (no authentication required) */}
       <Route path="/" element={<Navigate to="/home/dashboard" replace />} />
       <Route path="/trace/:token" element={<PublicTracePage />} />
-      <Route element={<SessionGate loading={isBootstrapping} error={sessionError} retry={retrySession} retrying={isRetryingSession} />}>
+      <Route element={<SessionGate loading={isBootstrapping} />}>
       <Route element={<GuestGuard />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
@@ -123,6 +121,7 @@ export function AppRouter({ isBootstrapping, isRetryingSession, sessionError, re
               <Route path="product-mappings" element={<ProductMappingsPage />} />
               <Route path="orders" element={<SupplyOrdersPage />} />
               <Route path="batches" element={<WorkspaceBatchesPage />} />
+              <Route path="trips" element={<TripsPage />} />
               <Route path="receiving" element={<ReceivingPage />} />
               <Route path="trace" element={<WorkspaceTracePublicationsPage />} />
             </Route>

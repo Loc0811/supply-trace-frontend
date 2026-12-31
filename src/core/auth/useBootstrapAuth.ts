@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@core/api/client';
 import { useAuthStore } from './auth.store';
 import type { ActorContext } from './auth.types';
-import { getSessionVersion } from '@core/api/tokens';
+import { AUTH_LOGOUT_EVENT, getSessionVersion } from '@core/api/tokens';
+import { useUiStore } from '@core/ui/ui.store';
 
 export const AUTH_ME_QUERY_KEY = ['auth', 'me'] as const;
 
@@ -36,11 +37,14 @@ export function useBootstrapAuth() {
     }
   }, [isAuthenticated, setActor]);
 
+  useEffect(() => {
+    if (!isAuthenticated || !query.isError || query.isFetching || !useAuthStore.getState().isAuthenticated) return;
+    useUiStore.getState().toastError('Phiên làm việc đã hết hạn hoặc không thể kết nối. Vui lòng đăng nhập lại.');
+    window.dispatchEvent(new Event(AUTH_LOGOUT_EVENT));
+  }, [isAuthenticated, query.isError, query.isFetching]);
+
   return {
     actor: query.data ?? null,
     isLoading: isAuthenticated && query.isLoading,
-    isFetching: isAuthenticated && query.isFetching,
-    error: isAuthenticated ? query.error : null,
-    refetch: query.refetch,
   };
 }
