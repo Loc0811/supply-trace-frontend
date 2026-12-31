@@ -209,18 +209,22 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `GET /api/v1/companies/{companyId}/vehicles` | `?page&size` | `200 PageResponse<VehicleView>` | `{ id, companyId, plateNumber, capacityKg, status }` |
 | `POST /api/v1/companies/{companyId}/vehicles` | `{ plateNumber, capacityKg? }` | `201 VehicleView` | Biển số được BE chuẩn hóa |
 | `PATCH /api/v1/companies/{companyId}/vehicles/{vehicleId}` | `{ plateNumber?, capacityKg?, status? }` | `200 VehicleView` | `ACTIVE \| INACTIVE \| MAINTENANCE` |
-| `POST /api/v1/trips` | `{ pickupSupplierCompanyId, pickupLocationId, selectionMethod, bidDeadline? }` | `201 TripView` | **`@Idempotent`**; `INTERNAL \| DIRECT \| BIDDING` |
+| `POST /api/v1/trips` | `{ pickupSupplierCompanyId, pickupLocationId, selectionMethod?, bidDeadline? }` | `201 TripView` | **`@Idempotent`**; `selectionMethod` có thể `null` trong `TripSummary`/`TripView`; FE tạo chuyến chỉ gửi nhà cung cấp và kho lấy. Sau khi chốt tới `MANIFEST_LOCKED`, chọn phương thức qua `dispatch-internal` (`INTERNAL`), tạo `invitations` (`DIRECT`) hoặc `open-bidding` (`BIDDING`, kèm hạn nhận giá). |
+| `GET /api/v1/trips/pickup-options` | `?page&size` | `200 PageResponse<PickupOption>` | Cần `COMPANY:supply_trip.manage` hoặc `COMPANY:pickup_trip.manage`; `{ companyId, companyName, locations: [{ id, name, address }] }`; công ty mình có gói `SUPPLY`, hoặc NCC có lô `READY` giao `BUYER_PICKUP` vào workspace công ty tổ chức sở hữu; chỉ công ty/địa điểm đang hoạt động |
+| `GET /api/v1/trips/{tripId}/delivery-options` | `?page&size` | `200 PageResponse<DeliveryOption>` | Cần `canManageTrip`, chỉ `DRAFT`; `{ workspaceId, workspaceName, ownerCompanyId, ownerCompanyName, locations: [{ id, name, address }], readyBatches: [{ id, code, productCode, productName, preparedQuantity, unitCode, shippingResponsibility }] }`; kho thuộc chủ workspace, không gắn workspace khác; lô cùng NCC, đúng quyền tổ chức và trách nhiệm vận chuyển hiện có; không mở rộng quyền đọc danh mục nội bộ công ty khác |
 | `GET /api/v1/trips` | `?page&size` | `200 PageResponse<TripSummary>` | Dành cho Organizer / Carrier / Driver |
 | `GET /api/v1/trips/{tripId}` | — | `200 TripView` | Chi tiết đầy đủ cho bên vận hành |
-| `GET /api/v1/trips/{tripId}/events` | — | `200 List<EventView>` | — |
+| `GET /api/v1/trips/{tripId}/events` | `?page&size` | `200 PageResponse<EventView>` | Phạm vi vận hành |
 | `GET /api/v1/workspaces/{workspaceId}/trips` | `?page&size` | `200 PageResponse<TripSummary>` | Góc nhìn thu hẹp cho Workspace nhận hàng |
 | `GET /api/v1/workspaces/{workspaceId}/trips/{tripId}` | — | `200 TripView` | Chỉ chứa stop/lô thuộc `workspaceId` |
-| `GET /api/v1/workspaces/{workspaceId}/trips/{tripId}/events` | — | `200 List<EventView>` | Cắt sự kiện đúng phạm vi chặng của workspace |
-| `POST /api/v1/trips/{tripId}/stops` | `{ workspaceId, destinationLocationId, sequenceNumber? }` | `201 StopView` | Chỉ khi `DRAFT` |
-| `POST /api/v1/trips/{tripId}/batches` | `{ stopId, batchId, transportWeightKg }` | `201 CargoView` | Chỉ khi `DRAFT` |
+| `GET /api/v1/workspaces/{workspaceId}/trips/{tripId}/events` | `?page&size` | `200 PageResponse<EventView>` | Cắt sự kiện đúng phạm vi chặng của workspace |
+| `POST /api/v1/trips/{tripId}/stops` | `{ workspaceId, destinationLocationId, sequenceNumber? }` | `200 StopView` | Chỉ khi `DRAFT` |
+| `PUT /api/v1/trips/{tripId}/stops/order` | `{ stopIds: UUID[] }` | `200 TripView` | Chỉ khi `DRAFT`, bên tổ chức chuyến; gửi đủ ID của tất cả điểm giao hiện tại, không trùng; BE đánh lại `sequenceNumber` từ 1 theo thứ tự mảng |
+| `DELETE /api/v1/trips/{tripId}/stops/{stopId}` | — | `204` | Chỉ khi `DRAFT`, tự giải phóng toàn bộ lô đang gắn tại điểm giao về `READY` trong cùng giao dịch. Điểm chưa từng có lô được xóa cứng; điểm có lịch sử lô chuyển `CANCELLED` để giữ liên kết FK. |
+| `POST /api/v1/trips/{tripId}/batches` | `{ stopId, batchId, transportWeightKg }` | `200 CargoView` | Chỉ khi `DRAFT`; `CargoView: { id, stopId, batchId, batchCode, transportWeightKg, status }` (cũng có trong `TripView.cargo`) |
 | `DELETE /api/v1/trips/{tripId}/batches/{tripBatchId}` | — | `204` | Gỡ lô khỏi chuyến trước khi khóa manifest |
 | `POST /api/v1/trips/{tripId}/lock-manifest` | — | `200 TripView` | — |
-| `POST /api/v1/trips/{tripId}/cancel` | — | `200 TripView` | — |
+| `POST /api/v1/trips/{tripId}/cancel` | — | `204` | Giải phóng các lô của chuyến |
 | `POST /api/v1/trips/{tripId}/dispatch-internal` | — | `204` | Chế độ tự vận chuyển (`INTERNAL`) |
 | `POST /api/v1/trips/{tripId}/invitations` | `{ transporterCompanyId, offeredPrice, expiresAt }` | `201 InvitationView` | **`@Idempotent`** |
 | `POST /api/v1/trips/{tripId}/invitations/{invitationId}/cancel` | — | `200 InvitationView` | — |
@@ -232,11 +236,11 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `POST /api/v1/trips/{tripId}/close-bidding` | — | `204` | — |
 | `POST /api/v1/trips/{tripId}/award` | `{ bidId }` | `201 AwardView` | **`@Idempotent`**; path số ít `/award` |
 | `POST /api/v1/trips/{tripId}/awards/{awardId}/revoke` | `{ reason, reopenMode, newBidDeadline? }` | `200 AwardView` | **`@Idempotent`** |
-| `GET /api/v1/trips/{tripId}/invitations` | — | `200 List<InvitationView>` | — |
-| `GET /api/v1/trips/{tripId}/bids` | — | `200 List<BidView>` | — |
-| `GET /api/v1/trips/{tripId}/awards` | — | `200 List<AwardView>` | — |
-| `GET /api/v1/transport-market/trips` | `?page&size` | `200 PageResponse<MarketView>` | Path thật là `/transport-market/trips` |
-| `GET /api/v1/transport-market/invitations` | `?page&size` | `200 PageResponse<InvitationView>` | Path thật là `/transport-market/invitations` |
+| `GET /api/v1/trips/{tripId}/invitations` | — | `200 List<InvitationView>` | `InvitationView` bổ sung `transporterCompanyName`; FE dùng `transporterCompanyId` nếu chưa có tên |
+| `GET /api/v1/trips/{tripId}/bids` | — | `200 List<BidView>` | `BidView` bổ sung `transporterCompanyName`; FE dùng `transporterCompanyId` nếu chưa có tên |
+| `GET /api/v1/trips/{tripId}/awards` | — | `200 List<AwardView>` | `AwardView` bổ sung `transporterCompanyName`; FE dùng `transporterCompanyId` nếu chưa có tên |
+| `GET /api/v1/transport-market/trips` | `?page&size` | `200 PageResponse<MarketView>` | Bổ sung `tripCode`, `estimatedDistanceKm`, `pickup: { province, address, latitude, longitude }`, `stops: [{ sequenceNumber, province, address, latitude, longitude, transportWeightKg }]`. Địa chỉ/tọa độ/tải/khoảng cách có thể `null`; khoảng cách là tổng đường thẳng nối các điểm, không phải đường bộ. Giữ các trường `pickupProvince`, `destinationProvinces`, `stopCount`, `transportWeightKg`, `bidDeadline`. Không công khai tên khách hàng/kho, sản phẩm hoặc giá hàng. |
+| `GET /api/v1/transport-market/invitations` | `?page&size` | `200 PageResponse<InvitationView>` | Bổ sung `tripCode`, `transportWeightKg`, `estimatedDistanceKm`, `pickup` và `stops` cùng cấu trúc công khai của `MarketView`; có thể `null` (đặc biệt response thao tác lời mời chỉ có dữ liệu gốc, chưa có lộ trình). `transporterCompanyName` giữ nguyên. |
 | `POST /api/v1/trips/{tripId}/assignments` | `{ vehicleId, driverMembershipId }` | `200 AssignmentView` | Phân công hoặc đổi xe/tài xế |
 | `GET /api/v1/trips/{tripId}/assignments` | — | `200 List<AssignmentView>` | `{ id, tripId, vehicleId, driverMembershipId, assignedAt, endedAt }` |
 | `POST /api/v1/trips/{tripId}/start` | `{ latitude?, longitude? }` | `204` | Body optional; tài xế được phân công gọi |
@@ -248,7 +252,7 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `GET /api/v1/workspaces/{workspaceId}/receipts` | `?page&size` | `200 PageResponse<ReceiptView>` | Phiếu nhận bất biến (không sửa/xóa ở V1) |
 | `GET /api/v1/workspaces/{workspaceId}/receipts/{receiptId}` | — | `200 ReceiptView` | — |
 | `GET /api/v1/workspaces/{workspaceId}/inventory/entries` | `?page&size` | `200 PageResponse<EntryView>` | Path thật là `/inventory/entries` |
-| `GET /api/v1/workspaces/{workspaceId}/inventory/summary` | — | `200` | Trả `snake_case` theo tổng lượng thực nhận |
+| `GET /api/v1/workspaces/{workspaceId}/inventory/summary` | — | `200 { label, groups }` | `groups` gồm `workspace_product_id`, `product_code`, `product_name`, `unit_id`, `unit_code`, `unit_name`, `total_received_quantity`; tổng lượng thực nhận theo sản phẩm và đơn vị |
 
 ### 4.6 Public Trace & Notifications (FE Sprint 5)
 

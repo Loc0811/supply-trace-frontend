@@ -16,6 +16,7 @@ export interface TableProps<T> {
   /** Already paginated by the server; the table never slices this array. */
   dataSource: readonly T[];
   rowKey: (record: T) => Key;
+  onRow?: (record: T, index: number) => ComponentProps<'tr'>;
   loading?: boolean;
   error?: string;
   onRetry?: () => void;
@@ -26,7 +27,7 @@ export interface TableProps<T> {
 
 const alignment = { left: 'text-left', center: 'text-center', right: 'text-right' };
 
-export function Table<T>({ caption, columns, dataSource, rowKey, loading = false, error,
+export function Table<T>({ caption, columns, dataSource, rowKey, onRow, loading = false, error,
   onRetry, emptyText = 'Không có dữ liệu.', pagination, className }: TableProps<T>) {
   const showRows = !loading && !error && dataSource.length > 0;
 
@@ -42,13 +43,14 @@ export function Table<T>({ caption, columns, dataSource, rowKey, loading = false
             ))}</tr>
           </thead>
           <tbody className="divide-y divide-outline-variant text-on-surface">
-            {showRows ? dataSource.map((record, index) => (
-              <tr key={rowKey(record)} className="hover:bg-surface/60">
+            {showRows ? dataSource.map((record, index) => {
+              const { className: rowClassName, ...rowProps } = onRow?.(record, index) ?? {};
+              return <tr {...rowProps} key={rowKey(record)} className={['hover:bg-surface/60', rowClassName].filter(Boolean).join(' ')}>
                 {columns.map((column) => (
                   <td key={column.key} className={['px-4 py-3', alignment[column.align ?? 'left'], column.className].filter(Boolean).join(' ')}>{column.render(record, index)}</td>
                 ))}
-              </tr>
-            )) : (
+              </tr>;
+            }) : (
               <tr><td colSpan={Math.max(1, columns.length)} className="px-4 py-10 text-center text-on-surface-variant">
                 {loading ? <p role="status">Đang tải dữ liệu…</p> : error ? (
                   <div role="alert" className="flex flex-col items-center gap-3">
