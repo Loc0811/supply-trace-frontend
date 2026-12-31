@@ -106,3 +106,25 @@ export type InvitationAction =
   | { action: 'invite'; payload: InvitationInput; attemptKey: string }
   | { action: 'accept'; id: string; attemptKey: string }
   | { action: 'cancel' | 'reject'; id: string };
+
+export interface SupplyBidRevision {
+  id: string;
+  revisionNumber: number;
+  unitPrice: number | null;
+  current: boolean;
+  submittedBy: string;
+  submittedAt: string;
+}
+
+export interface SupplyBid {
+  id: string;
+  supplierCompanyId: string;
+  supplierProductId: string;
+  status: string;
+  revisions: SupplyBidRevision[];
+}
+
+export type BidAction =
+  | { action: 'submit'; payload: { supplierProductId: string; unitPrice: number } }
+  | { action: 'withdraw' | 'close-bidding' }
+  | { action: 'reopen-bidding'; payload: { bidDeadline: string; deliveryDeadline?: string } };

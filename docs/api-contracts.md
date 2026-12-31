@@ -187,8 +187,8 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations/{invitationId}/accept` | — | `200 AwardView` | **`@Idempotent`**; BE tự sinh `batchId` nguyên tử |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations/{invitationId}/reject` | — | `200 InvitationView` | — |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/bids` | `{ supplierProductId, unitPrice }` | `200 BidView` | Nộp mới hoặc sửa revision giá thầu kín |
-| `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/bids/withdraw` | — | `204` | — |
-| `GET /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/bids` | — | `200 List<BidView>` | Supplier chỉ thấy giá của chính công ty mình |
+| `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/bids/withdraw` | — | `200 BidView` | Chỉ rút khi đang nhận giá và báo giá còn `SUBMITTED`. Có thể nộp lại, giữ sản phẩm nguồn ban đầu. |
+| `GET /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/bids` | `?page&size&sort` | `200 PageResponse<BidView>` | Supplier chỉ thấy giá của chính công ty mình. `BidView.revisions` chứa `id, revisionNumber, unitPrice, current, submittedBy, submittedAt`. |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/close-bidding` | — | `200 OrderView` | — |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/reopen-bidding` | `{ bidDeadline, deliveryDeadline? }` | `200 OrderView` | — |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/award` | `{ bidId }` | `201 AwardView` | **`@Idempotent`**; path số ít `/award`; BE tự tạo batch |

@@ -8,6 +8,7 @@ import { formatDateTime, formatQuantity } from '@shared/utils/format';
 import { orderErrorMessage, useOrderError, useOrderMutation, useOrderProduct, useSupplyOrder } from '../api/orders.api';
 import { SupplyOrderForm } from './SupplyOrderForm';
 import { SupplyInvitationPanel } from './SupplyInvitationPanel';
+import { SupplyBidList } from './SupplyBidList';
 import { orderStatuses, selectionMethods, shippingOptions, type OrderScope, type SupplyOrder } from '../types';
 
 const colors = {
@@ -146,6 +147,8 @@ export function OrderDetails({ scope, orderId, canManage, onBack }: Props) {
     </section>
     {order.selectionMethod === 'DIRECT' && order.status !== 'DRAFT' &&
       <SupplyInvitationPanel scope={scope} order={order} canManage={canManage} />}
+    {order.selectionMethod === 'BIDDING' && order.status !== 'DRAFT' &&
+      <SupplyBidList key={order.id} scope={scope} order={order} canManage={canManage} />}
     <section className="mt-6 rounded-md border border-outline-variant bg-white p-4 sm:p-7">
       <h2 className="text-[19px] font-bold">Thời hạn và thông tin sản phẩm</h2>
       <dl className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
