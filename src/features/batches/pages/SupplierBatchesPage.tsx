@@ -1,0 +1,144 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { Search, X } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { useAuthStore } from '@core/auth/auth.store';
+import { parseApiError } from '@core/api/problem';
+import { useUiStore } from '@core/ui/ui.store';
+import { supplierProducts, useProducts, useUnits } from '@features/catalog';
+import { Button, Input, LoadingSpinner, Pagination, Select, Table, type TableColumn } from '@shared/components';
+import { formatDateTime, formatQuantity } from '@shared/utils/format';
+import { normalizeSearchText } from '@shared/utils/search';
+import { batchError, useBatchOrder, useSupplierBatch, useSupplierBatches } from '../api/batches.api';
+import { BatchPreparationForm } from '../components/BatchPreparationForm';
+import { BatchReadiness } from '../components/BatchReadiness';
+import { BatchStatus } from '../components/BatchStatus';
+import { batchStatuses, type BatchView } from '../types';
+
+export function SupplierBatchesPage() {
+  const companyId = useAuthStore((s) => s.actor?.company?.companyId);
+  return companyId ? <BatchList key={companyId} companyId={companyId} /> : null;
+}
+
+function BatchList({ companyId }: { companyId: string }) {
+  const [params, setParams] = useSearchParams();
+  const query = useSupplierBatches(companyId);
+  const products = useProducts(supplierProducts(companyId), null);
+  const units = useUnits();
+  const q = params.get('q') ?? '', status = params.get('status') ?? '', batchId = params.get('batch');
+  const [draft, setDraft] = useState(q);
+  useEffect(() => { setDraft(q); }, [q]);
+  const error = query.error || products.error || units.error;
+  useEffect(() => {
+    if (error) useUiStore.getState().toastError(batchError(error));
+  }, [error]);
+  const byId = new Map(products.data?.items.map((p) => [p.id, p]));
+  const byUnit = new Map(units.data?.map((u) => [u.id, u]));
+  const term = normalizeSearchText(q);
+  const filtered = (query.data ?? []).filter((b) => (!status || b.status === status)
+    && normalizeSearchText([b.code, b.id, byId.get(b.supplierProductId)?.code, byId.get(b.supplierProductId)?.name].join(' ')).includes(term));
+  const totalPages = Math.ceil(filtered.length / 10);
+  const requested = Number(params.get('page') ?? 0);
+  const page = Number.isSafeInteger(requested) && requested >= 0 ? Math.min(requested, Math.max(0, totalPages - 1)) : 0;
+  function update(key: string, value: string, replace = true) {
+    const next = new URLSearchParams(params);
+    if (key !== 'batch') next.delete('page');
+    if (value) next.set(key, value); else next.delete(key);
+    setParams(next, { replace });
+  }
+  const columns: TableColumn<BatchView>[] = [
+    { key: 'product', title: 'Lô / Sản phẩm', className: 'min-w-60', render: (b) => <div className="max-w-80 wrap-anywhere">
+      <button type="button" className="text-left font-semibold text-link hover:underline" onClick={() => update('batch', b.id, false)}>{b.code}</button>
+      <p className="mt-1.5 text-sm text-on-surface-variant">{byId.get(b.supplierProductId)?.name ?? b.supplierProductId}</p></div> },
+    { key: 'quantity', title: 'Số lượng chuẩn bị', render: (b) => formatQuantity(b.preparedQuantity, byUnit.get(b.unitId)?.code) },
+    { key: 'status', title: 'Trạng thái', render: (b) => <BatchStatus status={b.status} /> },
+    { key: 'certificates', title: 'Chứng nhận', render: (b) => b.certificateRevisionIds.length + ' bản' },
+    { key: 'action', title: 'Thao tác', render: (b) => <Button variant="secondary" onClick={() => update('batch', b.id, false)}>
+      {b.status === 'PREPARING' ? 'Chuẩn bị' : 'Chi tiết'}</Button> },
+  ];
+  return <>
+    <header className="mb-8">
+      <h1 className="text-3xl font-bold">Lô cung cấp</h1>
+      <p className="mt-3 text-[15px] text-on-surface-variant">Theo dõi lô hàng, gắn chu kỳ sản xuất và chứng nhận trước khi giao.</p>
+    </header>
+    <section className="overflow-hidden rounded-md border border-outline-variant bg-white">
+      <div className="grid items-end gap-4 p-4 sm:p-6 md:grid-cols-[minmax(0,2fr)_minmax(180px,1fr)]">
+        <form className="flex min-w-0 items-end gap-2" onSubmit={(e) => { e.preventDefault(); update('q', draft.trim()); }}>
+          <Input label="Tìm lô" type="search" placeholder="Tìm mã lô hoặc tên sản phẩm" value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <Button type="submit" className="min-h-[49px] shrink-0" aria-label="Tìm kiếm"><Search size={18} aria-hidden="true" /></Button>
+        </form>
+        <Select label="Trạng thái" placeholder="" value={status} options={[{ value: '', label: 'Tất cả trạng thái' },
+          ...Object.entries(batchStatuses).map(([value, label]) => ({ value, label }))]} onChange={(e) => update('status', e.target.value)} />
+      </div>
+      <Table caption="Danh sách lô cung cấp" columns={columns} dataSource={filtered.slice(page * 10, page * 10 + 10)} rowKey={(b) => b.id}
+        loading={query.isPending} error={query.isError ? 'Chưa tải được danh sách lô.' : undefined}
+        onRetry={query.error && parseApiError(query.error).status === 403 ? undefined : () => void query.refetch()}
+        emptyText={query.data?.length ? 'Không tìm thấy lô phù hợp.' : 'Chưa có lô cung cấp. Lô được tạo khi nhà cung cấp được chọn cho đơn.'} />
+      <footer className="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-6">
+        <p role="status" className="text-sm text-on-surface-variant">{filtered.length} lô</p>
+        <Pagination page={page} totalPages={totalPages} onPageChange={(p) => update('page', String(p))} />
+      </footer>
+    </section>
+    {(products.isError || units.isError) && <Button className="mt-4" variant="secondary" onClick={() => { void products.refetch(); void units.refetch(); }}>
+      Tải lại tên sản phẩm và đơn vị
+    </Button>}
+    {batchId && <BatchDialog key={batchId} companyId={companyId} batchId={batchId} workspaceId={params.get('workspace') ?? undefined} onClose={() => update('batch', '')}
+      productName={(id) => byId.get(id)?.name} unit={(id) => byUnit.get(id)} />}
+  </>;
+}
+
+function BatchDialog({ companyId, batchId, onClose, productName, unit, workspaceId }: {
+  companyId: string; batchId: string; onClose: () => void;
+  workspaceId?: string;
+  productName: (id: string) => string | undefined; unit: (id: string) => { code: string; allowsFraction: boolean } | undefined;
+}) {
+  const query = useSupplierBatch(companyId, batchId);
+  const workspaces = useAuthStore((s) => s.actor?.workspaces);
+  const workspaceIds = [...new Set([...(workspaceId ? [workspaceId] : []), ...(workspaces?.map((w) => w.id) ?? [])])];
+  const order = useBatchOrder(companyId, query.data?.orderId ?? '', workspaceIds);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const titleId = useId();
+  useEffect(() => {
+    const el = dialog.current;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (el && !el.open) el.showModal();
+    return () => { if (el?.open) el.close(); if (previous?.isConnected) previous.focus(); };
+  }, []);
+  useEffect(() => { if (query.error) useUiStore.getState().toastError(batchError(query.error)); }, [query.error]);
+  const batch = query.data;
+  return <dialog ref={dialog} aria-labelledby={titleId} aria-busy={busy}
+    className="m-auto max-h-[calc(100svh-2rem)] w-[calc(100%-2rem)] max-w-[950px] overflow-y-auto rounded-md border border-outline-variant bg-white p-0 text-on-surface shadow-2xl backdrop:bg-inverse-surface/40"
+    onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); if (!busy) onClose(); }} onClick={(e) => {
+      if (busy || e.target !== e.currentTarget) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) onClose();
+    }}>
+    <header className="flex items-start justify-between gap-4 border-b border-outline-variant p-4 sm:px-8 sm:py-6">
+      <div className="min-w-0"><h2 id={titleId} className="text-2xl font-bold wrap-anywhere">Chi tiết lô {batch?.code}</h2>
+        {batch && <p className="mt-3 text-sm wrap-anywhere text-on-surface-variant">{productName(batch.supplierProductId) ?? batch.supplierProductId}</p>}</div>
+      <Button variant="secondary" className="shrink-0 p-2!" disabled={busy} onClick={onClose} aria-label="Đóng chi tiết lô"><X size={20} /></Button>
+    </header>
+    <div className="space-y-7 p-4 sm:p-8">
+      {query.isPending ? <LoadingSpinner label="Đang tải lô..." /> : query.isError || !batch
+        ? <p role="status" className="text-sm text-on-surface-variant">{query.error && parseApiError(query.error).status === 403
+          ? 'Bạn không có quyền xem lô này.' : 'Không tìm thấy hoặc chưa tải được thông tin lô.'}</p>
+        : <>
+          <dl className="grid gap-5 border-b border-outline-variant pb-6 text-sm sm:grid-cols-2">
+            <div><dt className="text-on-surface-variant">Trạng thái</dt><dd className="mt-2"><BatchStatus status={batch.status} /></dd></div>
+            <div><dt className="text-on-surface-variant">Mã đơn cung cấp</dt><dd className="mt-2 font-medium wrap-anywhere">{order.data?.code ?? batch.orderId}</dd></div>
+            {batch.readyAt && <div><dt className="text-on-surface-variant">Sẵn sàng lúc</dt><dd className="mt-2">{formatDateTime(batch.readyAt)}</dd></div>}
+            {batch.cancelledAt && <div><dt className="text-on-surface-variant">Hủy lúc</dt><dd className="mt-2">{formatDateTime(batch.cancelledAt)}</dd></div>}
+          </dl>
+          <BatchPreparationForm key={batch.id} companyId={companyId} batch={batch} unit={unit(batch.unitId)} onBusyChange={setBusy}
+            onDirtyChange={setDirty} disabled={busy} />
+          <BatchReadiness companyId={companyId} batch={batch} unit={unit(batch.unitId)} order={order}
+            disabled={busy} dirty={dirty} onBusyChange={setBusy} />
+        </>}
+      {query.isError && ![403, 404].includes(parseApiError(query.error).status) &&
+        <Button variant="secondary" onClick={() => void query.refetch()}>Tải lại lô</Button>}
+    </div>
+    <footer className="border-t border-outline-variant p-4 sm:px-8"><Button variant="secondary" className="sm:w-36" disabled={busy} onClick={onClose}>Đóng</Button></footer>
+  </dialog>;
+}
+

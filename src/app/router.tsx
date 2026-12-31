@@ -27,6 +27,7 @@ import { CertificationsPage } from '@features/certifications';
 import { SupplyOrdersPage } from '@features/procurement';
 import {
   SupplierBatchesPage,
+  WorkspaceBatchesPage,
   WorkspaceTracePublicationsPage,
 } from '@features/batches';
 import {
@@ -121,6 +122,7 @@ export function AppRouter({ isBootstrapping, isRetryingSession, sessionError, re
               <Route path="products" element={<WorkspaceProductsPage />} />
               <Route path="product-mappings" element={<ProductMappingsPage />} />
               <Route path="orders" element={<SupplyOrdersPage />} />
+              <Route path="batches" element={<WorkspaceBatchesPage />} />
               <Route path="receiving" element={<ReceivingPage />} />
               <Route path="trace" element={<WorkspaceTracePublicationsPage />} />
             </Route>

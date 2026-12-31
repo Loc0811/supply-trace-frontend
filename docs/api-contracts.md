@@ -200,7 +200,7 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `GET /api/v1/workspaces/{workspaceId}/batches/{batchId}` | — | `200 BatchView` | — |
 | `PATCH /api/v1/companies/{companyId}/batches/{batchId}/preparation` | `{ productionCycleId?, preparedQuantity? }` | `200 BatchView` | — |
 | `PUT /api/v1/companies/{companyId}/batches/{batchId}/certificates` | `{ certificateRevisionIds: UUID[] }` | `200 BatchView` | Method là `PUT` (thay thế danh sách) |
-| `POST /api/v1/companies/{companyId}/batches/{batchId}/ready` | — | `200 BatchView` | Bắt buộc `preparedQuantity == requestedQuantity` (5.1) |
+| `POST /api/v1/companies/{companyId}/batches/{batchId}/ready` | — | `200 BatchView` | Bắt buộc `requestedQuantity <= preparedQuantity <= requestedQuantity * 1.1` (dự phòng hao hụt tối đa +10%). |
 
 ### 4.5 Transport & Receiving (FE Sprint 4)
 

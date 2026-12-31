@@ -143,7 +143,9 @@ export function SupplyAwardPanel({ scope, order, canManage }: { scope: OrderScop
               <dt className="shrink-0 text-on-surface-variant">{label}</dt><dd className="text-right font-semibold wrap-anywhere">{value}</dd></div>)}
         </dl>
         {canSupply && active.supplierCompanyId === scope.companyId && <Link className="inline-block text-link underline"
-          to={'/home/supplier/batches?batch=' + encodeURIComponent(active.batchId)}>Mở lô cung cấp</Link>}
+          to={'/home/supplier/batches?batch=' + encodeURIComponent(active.batchId) + '&workspace=' + encodeURIComponent(scope.workspaceId)}>Mở lô cung cấp</Link>}
+        {canManage && <Link className="inline-block text-link underline"
+          to={'/workspaces/' + scope.workspaceId + '/batches?batch=' + encodeURIComponent(active.batchId)}>Xem lô trong không gian</Link>}
       </section>
       {canManage && order.status === 'AWARDED' && <form noValidate className="min-w-0 space-y-5 rounded-md border border-outline-variant bg-white p-5 sm:p-6"
         onSubmit={handleSubmit((data) => {
