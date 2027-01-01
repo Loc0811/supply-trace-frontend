@@ -33,3 +33,8 @@ export interface BatchOrderSummary {
   unitId: string;
   status: string;
 }
+
+export interface TracePublication {
+  id: string; batchId: string; publicToken: string; status: 'PUBLISHED' | 'SUSPENDED';
+  revisionNumber: number; publishedAt: string; publicUrl: string;
+}

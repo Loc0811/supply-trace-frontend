@@ -160,9 +160,9 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `POST /api/v1/companies/{companyId}/files/presign-upload` | `{ filename, contentType, sizeBytes }` | `201 { fileId, uploadUrl, expiresAt, headers }` | Bước 1/3 upload; tiếp theo `PUT uploadUrl` không gắn Bearer |
 | `POST /api/v1/companies/{companyId}/files/{fileId}/verify` | — | `200 FileView` | Bước 3/3 xác minh file đã lên S3/MinIO |
 | `GET /api/v1/companies/{companyId}/files/{fileId}/download-url` | — | `200 { fileId, downloadUrl, expiresAt }` | Lấy link tải tạm xem PDF chứng nhận / ảnh POD |
-| `GET /api/v1/companies/{companyId}/certificates` | `?page&size` | `200 PageResponse<CertificateView>` | Gồm `currentlyValid`, `latestRevision`, `publishedRevision`, `revokedAt` |
-| `POST /api/v1/companies/{companyId}/certificates` | `{ number?, name, issuer, scopeDescription, validFrom, validUntil?, fileId, status }` | `201 CertificateView` | `status: DRAFT \| SUBMITTED`; `fileId` phải đã `verify` |
-| `POST /api/v1/companies/{companyId}/certificates/{certId}/revisions` | `CertificateDtos.Input` | `201 CertificateView` | — |
+| `GET /api/v1/companies/{companyId}/certificates` | `?page&size` | `200 PageResponse<CertificateView>` | Gồm `currentlyValid`, `latestRevision`, `publishedRevision`, `revokedAt`; thêm `scope: SUPPLY \| TRANSPORT \| DISTRIBUTION` cố định ở cấp chứng nhận |
+| `POST /api/v1/companies/{companyId}/certificates` | `{ scope, number?, name, issuer, scopeDescription, validFrom, validUntil?, fileId, status }` | `201 CertificateView` | `status: DRAFT \| SUBMITTED`; `fileId` phải đã `verify`; `scope` bắt buộc, chỉ chọn gói công ty đang bật |
+| `POST /api/v1/companies/{companyId}/certificates/{certId}/revisions` | `CertificateDtos.Input` | `201 CertificateView` | Giữ nguyên `scope` của chứng nhận, không thay đổi phạm vi qua bản sửa |
 | `POST /api/v1/companies/{companyId}/certificates/{certId}/revisions/{revId}/submit` | — | `200 CertificateView` | — |
 | `POST /api/v1/companies/{companyId}/certificates/{certId}/revisions/{revId}/approve` | `{ note? }` | `200 CertificateView` | — |
 | `POST /api/v1/companies/{companyId}/certificates/{certId}/revisions/{revId}/reject` | `{ note? }` | `200 CertificateView` | — |
@@ -262,7 +262,8 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `POST /api/v1/workspaces/{workspaceId}/batches/{batchId}/trace-publication` | — | `200 Publication` | **`@Idempotent`**; chỉ cho phép khi `batches.status = RECEIVED` và `receivedQuantity > 0` |
 | `POST /api/v1/workspaces/{workspaceId}/batches/{batchId}/trace-publication/suspend` | — | `200 Publication` | Tạm ngừng mã QR |
 | `POST /api/v1/workspaces/{workspaceId}/batches/{batchId}/trace-publication/resume` | — | `200 Publication` | Mở lại mã QR |
-| `GET /api/v1/public/trace/{token}` | — | `200 PublicView` | **`permitAll()`**, gọi **không Bearer**; `{ token, revisionNumber, publishedAt, names, history }`; token sai/tạm ngừng → `404` |
+| `GET /api/v1/public/trace/{token}` | — | `200 PublicView` | **`permitAll()`**, gọi **không Bearer**; `{ token, revisionNumber, publishedAt, names, history }`; token sai/tạm ngừng → `404`; `history.certificates[]` và `history.companyCertificates[]` thêm `scope: SUPPLY \| TRANSPORT \| DISTRIBUTION`, có thể thiếu hoặc `null` trong bản công bố cũ; không tự gán phạm vi khi đơn vị sở hữu không xác định rõ |
+| `GET /api/v1/public/trace/{token}/certificates/{certificateId}/pdf` | — | `200 application/pdf` | **`permitAll()`**, gọi **không Bearer**; xem trực tiếp (`Content-Disposition: inline`, `Cache-Control: no-store`); chứng nhận phải thuộc bản truy xuất công khai, token sai/tạm ngừng hoặc không có PDF → `404` |
 | `GET /api/v1/public/trace/{token}/qr` | — | `200 image/png` | **`permitAll()`**, gọi **không Bearer**; ảnh QR PNG 360×360 |
 | `GET /api/v1/notifications` | `?unreadOnly=false&page=0&size=20` | `200 PageResponse<NotificationView>` | Dùng `unreadOnly=true&size=1` lấy `totalElements` làm badge số chưa đọc |
 | `POST /api/v1/notifications/{id}/read` | — | `200 NotificationView` | — |

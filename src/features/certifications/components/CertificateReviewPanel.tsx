@@ -8,7 +8,7 @@ import { Button, FormField, LoadingSpinner } from '@shared/components';
 import { controlClassName } from '@shared/components/formStyles';
 import { formatDateTime, formatFileSize } from '@shared/utils/format';
 import { certificateFileUrl, useCertificateAction, useCertificatePdf } from '../api/certificates.api';
-import { certificateStatuses, type CertificateRevision, type CertificateView } from '../types';
+import { certificateScopeLabels, certificateStatuses, type CertificateRevision, type CertificateView } from '../types';
 import { CertificateDialog } from './CertificateForm';
 
 const outline = 'min-h-11 rounded-md! border border-outline-variant bg-white! enabled:hover:bg-surface!';
@@ -191,6 +191,7 @@ export function CertificateReviewPanel({ companyId, item, onClose, onRevise }: P
         <dl className="divide-y divide-outline-variant">
           {[
             ['Tên chứng chỉ', revision.name],
+            ['Phạm vi chứng nhận', certificateScopeLabels[item.scope]],
             ['Số hiệu', revision.number || '—'],
             ['Đơn vị cấp', revision.issuer],
             ['Phạm vi', revision.scopeDescription],

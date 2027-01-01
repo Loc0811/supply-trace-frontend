@@ -37,7 +37,7 @@ export function BatchReadiness({ companyId, batch, unit, disabled, dirty, order,
   const cycle = cycles.data?.find((c) => c.id === batch.productionCycleId);
   const cycleValid = !!batch.productionCycleId && (!cycles.isSuccess
     || !!cycle && cycle.status !== 'CANCELLED' && cycle.supplierProductId === batch.supplierProductId);
-  const validCertIds = new Set(certificates.data?.filter((c) => c.status === 'ACTIVE' && c.currentlyValid
+  const validCertIds = new Set(certificates.data?.filter((c) => c.scope === 'SUPPLY' && c.status === 'ACTIVE' && c.currentlyValid
     && c.publishedRevision?.published && c.publishedRevision.reviewStatus === 'APPROVED').map((c) => c.publishedRevision!.id));
   const certValid = !certificates.isSuccess || batch.certificateRevisionIds.every((id) => validCertIds.has(id));
   const preparedMilli = quantityMilli(batch.preparedQuantity);

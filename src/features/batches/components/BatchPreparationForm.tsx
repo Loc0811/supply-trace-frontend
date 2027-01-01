@@ -44,7 +44,7 @@ export function BatchPreparationForm({ companyId, batch, unit, onBusyChange, onD
     const old = cycles.data?.find((c) => c.id === batch.productionCycleId);
     cycleOptions.push({ value: batch.productionCycleId, label: (old?.name ?? batch.productionCycleId) + ' • Không còn khả dụng' });
   }
-  const eligibleCertificates = (certificates.data ?? []).filter((c) => c.status === 'ACTIVE' && c.currentlyValid
+  const eligibleCertificates = (certificates.data ?? []).filter((c) => c.scope === 'SUPPLY' && c.status === 'ACTIVE' && c.currentlyValid
     && c.publishedRevision?.published && c.publishedRevision.reviewStatus === 'APPROVED').map((c) => c.publishedRevision!);
   const eligibleIds = new Set(eligibleCertificates.map((c) => c.id));
   const unavailable = batch.certificateRevisionIds.filter((v) => !eligibleIds.has(v));
@@ -121,7 +121,7 @@ export function BatchPreparationForm({ companyId, batch, unit, onBusyChange, onD
     <fieldset disabled={saving || disabled || !canCertificates || !certificates.isSuccess} className="min-w-0 space-y-3"
       aria-describedby={errors.certificates ? id + '-certificates-error' : undefined}>
       <legend className="mb-3 text-lg font-semibold">Chứng nhận của lô</legend>
-      <p className="text-sm text-on-surface-variant">Chỉ chọn phiên bản đã công bố, phê duyệt và còn hiệu lực. Tối đa 50 chứng nhận.</p>
+      <p className="text-sm text-on-surface-variant">Chỉ chọn chứng nhận Cung cấp / Sản xuất đã công bố, phê duyệt và còn hiệu lực. Tối đa 50 chứng nhận.</p>
       {eligibleCertificates.map((r) => <label key={r.id} className="flex cursor-pointer items-start gap-3 rounded-md border border-outline-variant p-3">
         <input type="checkbox" value={r.id} {...register('certificates')} className="mt-1 size-4 shrink-0 accent-link" />
         <span className="min-w-0 text-sm wrap-anywhere"><strong>{r.name}</strong> • {r.number ?? 'Chưa có số'} • phiên bản {String(r.revisionNumber).padStart(2, '0')}

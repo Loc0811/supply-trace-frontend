@@ -5,12 +5,13 @@ import { parseApiError } from '@core/api/problem';
 import { getSessionVersion } from '@core/api/tokens';
 import { uploadCompanyFile } from '@core/api/upload';
 import { useUiStore } from '@core/ui/ui.store';
-import { Button, FormField, Input } from '@shared/components';
+import { useAuthStore } from '@core/auth/auth.store';
+import { Button, FormField, Input, Select } from '@shared/components';
 import { controlClassName } from '@shared/components/formStyles';
 import { formatFileSize } from '@shared/utils/format';
 import { useCertificatePdf, useSaveCertificate } from '../api/certificates.api';
 import { forgetExtraction, useStartExtraction } from '../api/extraction.api';
-import type { CertificateInput, CertificatePdf, CertificateView, ExtractionResult } from '../types';
+import { certificateScopeLabels, type CertificateInput, type CertificatePdf, type CertificateScope, type CertificateView, type ExtractionResult } from '../types';
 import { ExtractionPanel } from './ExtractionPanel';
 
 interface DialogProps {
@@ -184,7 +185,7 @@ export function PdfUploadDialog({ companyId, certificateId, replacing, title, on
   </CertificateDialog>;
 }
 
-type Fields = Omit<CertificateInput, 'status' | 'fileId'>;
+type Fields = Omit<CertificateInput, 'status' | 'fileId' | 'scope'> & { scope: CertificateScope | '' };
 const fieldMessages = {
   number: 'Vui lòng kiểm tra số hiệu.',
   name: 'Vui lòng kiểm tra tên chứng chỉ.',
@@ -232,16 +233,25 @@ interface FormProps {
 
 export function CertificateForm({ companyId, certificate, initialPdf, onClose, onSaved }: FormProps) {
   const previous = certificate?.latestRevision;
+  const bundles = useAuthStore((s) => s.actor?.bundles);
+  const activeScopes = (Object.keys(certificateScopeLabels) as CertificateScope[]).filter((scope) => bundles?.includes(scope));
+  const scopesKey = activeScopes.join(',');
   const [pdf, setPdf] = useState(initialPdf);
   const [replacing, setReplacing] = useState(false);
   const actions = usePdfActions(companyId, certificate?.id);
   const save = useSaveCertificate(companyId);
   const { register, handleSubmit, getValues, setError, setFocus, setValue, formState: { errors } } = useForm<Fields>({
     defaultValues: {
+      scope: certificate?.scope ?? (activeScopes.length === 1 ? activeScopes[0] : ''),
       name: previous?.name ?? '', number: previous?.number ?? '', issuer: previous?.issuer ?? '',
       scopeDescription: previous?.scopeDescription ?? '', validFrom: previous?.validFrom ?? '', validUntil: previous?.validUntil ?? '',
     },
   });
+  useEffect(() => {
+    if (certificate) return;
+    const value = getValues('scope');
+    if (!value || !activeScopes.includes(value)) setValue('scope', activeScopes.length === 1 ? activeScopes[0] : '');
+  }, [certificate?.id, scopesKey, getValues, setValue]);
   const scopeId = useId();
   const trim = (value: string) => value.trim();
 
@@ -249,7 +259,7 @@ export function CertificateForm({ companyId, certificate, initialPdf, onClose, o
   const edited = useRef(new Set<string>());
 
   function applyResult(result: ExtractionResult, overwrite: boolean) {
-    for (const field of Object.keys(fieldMessages) as (keyof Fields)[]) {
+    for (const field of Object.keys(fieldMessages) as (keyof ExtractionResult)[]) {
       if (!overwrite && edited.current.has(field)) continue;
       setValue(field, result[field] ?? '', { shouldValidate: true });
     }
@@ -264,6 +274,10 @@ export function CertificateForm({ companyId, certificate, initialPdf, onClose, o
 
   const submit = handleSubmit(async (values, event) => {
     if (busy || replacing) return;
+    const scope = certificate?.scope ?? values.scope;
+    if (!scope || !certificate && !activeScopes.includes(scope)) {
+      setError('scope', { message: 'Chọn phạm vi thuộc gói công ty đang bật.' }, { shouldFocus: true }); return;
+    }
     const status = (event?.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'SUBMITTED' ? 'SUBMITTED' : 'DRAFT';
     const session = getSessionVersion();
     const fileId = await actions.verify(pdf, setPdf);
@@ -271,7 +285,7 @@ export function CertificateForm({ companyId, certificate, initialPdf, onClose, o
     try {
       await save.mutateAsync({
         id: certificate?.id,
-        input: { ...values, number: values.number || undefined, validUntil: values.validUntil || undefined, fileId, status },
+        input: { ...values, scope, number: values.number || undefined, validUntil: values.validUntil || undefined, fileId, status },
       });
       if (session !== getSessionVersion()) return;
       useUiStore.getState().toastSuccess(status === 'DRAFT' ? 'Đã lưu bản nháp chứng chỉ.' : 'Đã gửi chứng chỉ để duyệt.');
@@ -281,8 +295,8 @@ export function CertificateForm({ companyId, certificate, initialPdf, onClose, o
       if (session !== getSessionVersion()) return;
       const problem = parseApiError(err);
       if (problem.status === 400) {
-        const keys = (Object.keys(fieldMessages) as (keyof Fields)[]).filter((key) => problem.fieldErrors[key]);
-        keys.forEach((key) => setError(key, { message: fieldMessages[key] }));
+        const keys = (['scope', ...Object.keys(fieldMessages)] as (keyof Fields)[]).filter((key) => problem.fieldErrors[key]);
+        keys.forEach((key) => setError(key, { message: key === 'scope' ? 'Vui lòng kiểm tra phạm vi chứng nhận.' : fieldMessages[key] }));
         if (keys.length) {
           requestAnimationFrame(() => setFocus(keys[0]));
           return;
@@ -297,6 +311,7 @@ export function CertificateForm({ companyId, certificate, initialPdf, onClose, o
         : problem.status === 403 ? 'Bạn không có quyền gửi chứng nhận.'
         : problem.status === 409 ? 'Chứng chỉ đã bị thu hồi hoặc có phiên bản chưa xét duyệt.'
         : problem.status === 404 ? 'Không tìm thấy chứng chỉ hoặc tệp PDF.'
+        : problem.status === 422 && problem.detail.includes('bundle enabled') ? 'Công ty cần bật gói chức năng tương ứng với phạm vi chứng nhận. Vui lòng kiểm tra lại.'
         : problem.status === 422 ? 'Tệp PDF không còn khả dụng. Vui lòng thay tệp khác.'
         : 'Không lưu được chứng chỉ. Vui lòng thử lại.');
     }
@@ -311,7 +326,7 @@ export function CertificateForm({ companyId, certificate, initialPdf, onClose, o
         </div>
         <div className="flex flex-wrap gap-3">
           <Button disabled={busy} variant="secondary" onClick={onClose}>Hủy</Button>
-          <Button type="submit" value="DRAFT" disabled={busy} loading={save.isPending && save.variables.input.status === 'DRAFT'}
+          <Button type="submit" value="DRAFT" disabled={busy || !certificate && !activeScopes.length} loading={save.isPending && save.variables.input.status === 'DRAFT'}
             className="min-h-11 sm:w-[181px]">Lưu nháp</Button>
         </div>
       </header>
@@ -333,6 +348,11 @@ export function CertificateForm({ companyId, certificate, initialPdf, onClose, o
             : <Button variant="secondary" disabled={busy} className="mb-5" onClick={() => void read()}>Đọc bằng AI</Button>}
           {actions.busy && <p role="status" className="mb-4 text-sm text-on-surface-variant">Đang xử lý tệp PDF…</p>}
           <fieldset disabled={busy} className="grid min-w-0 gap-5">
+            {certificate ? <Input label="Phạm vi chứng nhận" readOnly value={certificateScopeLabels[certificate.scope] ?? 'Chưa xác định'} hint="Phạm vi được giữ nguyên khi tạo phiên bản mới." error={errors.scope?.message} />
+              : <Select label="Phạm vi chứng nhận" required placeholder="Chọn phạm vi chứng nhận" disabled={!activeScopes.length}
+                options={activeScopes.map((value) => ({ value, label: certificateScopeLabels[value] }))}
+                hint={!activeScopes.length ? 'Công ty cần bật một gói chức năng để tạo chứng nhận.' : undefined} error={errors.scope?.message}
+                {...register('scope', { required: 'Vui lòng chọn phạm vi chứng nhận.', validate: (value) => !!value && activeScopes.includes(value) || 'Chọn phạm vi thuộc gói công ty đang bật.' })} />}
             <div className="grid gap-4 sm:grid-cols-[minmax(0,148fr)_minmax(0,368fr)] md:grid-cols-1 xl:grid-cols-[minmax(0,148fr)_minmax(0,368fr)]">
               <Input label="Số hiệu" maxLength={150} {...register('number', { setValueAs: trim })} error={errors.number?.message} />
               <Input label="Tên chứng chỉ" required maxLength={250} error={errors.name?.message}
@@ -352,6 +372,7 @@ export function CertificateForm({ companyId, certificate, initialPdf, onClose, o
                 {...register('validUntil', { validate: (end) => !end || end >= getValues('validFrom') || 'Ngày hết hiệu lực không được trước ngày bắt đầu.' })} />
             </div>
             <Button type="submit" value="SUBMITTED" className="mt-4 min-h-11 w-full"
+              disabled={!certificate && !activeScopes.length}
               loading={save.isPending && save.variables.input.status === 'SUBMITTED'}>Gửi duyệt</Button>
           </fieldset>
         </section>
