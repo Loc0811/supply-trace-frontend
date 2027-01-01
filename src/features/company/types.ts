@@ -28,6 +28,19 @@ export interface CompanyView {
   status: string;
 }
 
+export interface OwnershipTransferView {
+  id: UUID;
+  companyId: UUID;
+  fromUserId: UUID;
+  fromUserName: string;
+  toUserId: UUID;
+  toUserName: string;
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | 'EXPIRED';
+  createdAt: string;
+  expiresAt: string;
+  resolvedAt: string | null;
+}
+
 export interface JoinCompanyPayload {
   companyId: UUID;
   message?: string;
@@ -36,6 +49,27 @@ export interface JoinCompanyPayload {
 export interface JoinRequestCreated {
   id: UUID;
   status: 'PENDING';
+}
+
+export interface CompanyDiscoveryItem {
+  id: UUID;
+  name: string;
+  taxCode: string | null;
+  createdAt: string;
+  memberCount: number;
+  bundles: BundleCode[];
+  relationStatus: 'NONE' | 'PENDING' | 'ACTIVE' | 'SUSPENDED';
+}
+
+export interface CompanyJoinRequestItem {
+  id: UUID;
+  companyId: UUID;
+  companyName: string;
+  taxCode: string | null;
+  message: string | null;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+  createdAt: string;
+  reviewedAt: string | null;
 }
 
 export interface UpdateCompanyPayload {

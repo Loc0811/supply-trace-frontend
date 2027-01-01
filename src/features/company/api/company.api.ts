@@ -1,9 +1,19 @@
 import { apiClient } from '@core/api/client';
+import { useQuery } from '@tanstack/react-query';
+import { useAuthStore } from '@core/auth/auth.store';
 import { withIdempotencyKey } from '@core/api/idempotency';
 import type { BundleCode, PageResponse } from '@shared/types/common';
-import type { CompanyBundle, CompanyJoinRequest, CompanyMember, CompanyView, CompanyWorkspace, CreateCompanyPayload, JoinCompanyPayload, JoinRequestCreated, UpdateCompanyPayload } from '../types';
+import type { CompanyBundle, CompanyDiscoveryItem, CompanyJoinRequest, CompanyJoinRequestItem, CompanyMember, CompanyView, CompanyWorkspace, CreateCompanyPayload, JoinCompanyPayload, JoinRequestCreated, UpdateCompanyPayload } from '../types';
 
 export const companyApi = {
+  async discover(search: string, page: number, signal?: AbortSignal): Promise<PageResponse<CompanyDiscoveryItem>> {
+    const { data } = await apiClient.get<PageResponse<CompanyDiscoveryItem>>('/companies/discover', { params: { q: search, page, size: 6 }, signal });
+    return data;
+  },
+  async myJoinRequests(page: number, signal?: AbortSignal): Promise<PageResponse<CompanyJoinRequestItem>> {
+    const { data } = await apiClient.get<PageResponse<CompanyJoinRequestItem>>('/companies/my-join-requests', { params: { page, size: 10 }, signal });
+    return data;
+  },
   async get(companyId: string, signal?: AbortSignal): Promise<CompanyView> {
     const { data } = await apiClient.get<CompanyView>(`/companies/${companyId}`, { signal });
     return data;
@@ -49,3 +59,32 @@ export const companyApi = {
     return data;
   },
 };
+
+export const companyDiscoveryKeys = {
+  discover: (userId: string) => ['companies', userId, 'discover'] as const,
+  myRequests: (userId: string) => ['companies', userId, 'my-join-requests'] as const,
+};
+
+export function useCompanyDiscovery(search: string, page: number) {
+  const userId = useAuthStore((state) => state.actor?.user.id ?? '');
+  const authenticated = useAuthStore((state) => state.isAuthenticated);
+  return useQuery({
+    queryKey: [...companyDiscoveryKeys.discover(userId), search, page],
+    queryFn: ({ signal }) => companyApi.discover(search, page, signal),
+    enabled: Boolean(userId) && authenticated,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
+export function useMyCompanyJoinRequests(page: number, enabled = true) {
+  const userId = useAuthStore((state) => state.actor?.user.id ?? '');
+  const authenticated = useAuthStore((state) => state.isAuthenticated);
+  return useQuery({
+    queryKey: [...companyDiscoveryKeys.myRequests(userId), page],
+    queryFn: ({ signal }) => companyApi.myJoinRequests(page, signal),
+    enabled: Boolean(userId) && authenticated && enabled,
+    staleTime: 0,
+    retry: false,
+  });
+}

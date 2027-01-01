@@ -87,10 +87,12 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | Method & Path | Payload chính | Response / Status | Ghi chú |
 |---|---|---|---|
 | `POST /api/v1/companies` | `{ name, taxCode? }` | `201 CompanyView` | **`@Idempotent`**; 1 user tối đa 1 công ty đang tham gia |
+| `GET /api/v1/companies/discover` | `?q&page&size` | `200 PageResponse<DiscoveryItem>` | Cần đăng nhập, không cần có công ty. Trả camelCase `{ id, name, taxCode, createdAt, memberCount, bundles, relationStatus }`; chỉ công ty ACTIVE, không trả chủ sở hữu/email nhân sự. `q` trim, tối đa 254 ký tự (422 nếu vượt), tìm tên/mã số thuế không phân biệt hoa thường hoặc UUID chính xác; `%`, `_`, `!` được hiểu là ký tự thường. `memberCount` chỉ đếm membership ACTIVE chưa rời; `bundles` là mã gói ACTIVE chưa tắt, sắp theo mã, có thể `[]`. `relationStatus` theo user đăng nhập: ACTIVE/SUSPENDED (chưa rời) ưu tiên hơn PENDING, còn lại NONE. Sắp xếp `createdAt DESC, id ASC`; bỏ qua sort tùy ý của client. |
+| `GET /api/v1/companies/my-join-requests` | `?page&size` | `200 PageResponse<MyJoinRequest>` | Cần đăng nhập. Chỉ lịch sử yêu cầu của user hiện tại, trả camelCase `{ id, companyId, companyName, taxCode, message, status, createdAt, reviewedAt }`; `reviewedAt` có thể null, trạng thái PENDING/APPROVED/REJECTED/CANCELLED. Bao gồm cả yêu cầu tới công ty đã SUSPENDED/ARCHIVED. Sắp xếp `createdAt DESC, id ASC`; bỏ qua sort tùy ý của client. |
 | `GET /api/v1/companies/{companyId}` | — | `200 CompanyView` | `{ id, name, taxCode, ownerUserId, status }` |
 | `PATCH /api/v1/companies/{companyId}` | `{ name?, taxCode? }` | `200 CompanyView` | Đổi tên kích hoạt xóa cache Public QR (6.2) |
 | `POST /api/v1/companies/{companyId}/join-requests` | `{ message? }` | `201 { id, status }` | Người ngoài gửi bằng `companyId` (UUID) |
-| `GET /api/v1/companies/{companyId}/join-requests` | `?page&size` | `200 PageResponse` | Trả `snake_case`; dành cho `COMPANY:member.manage` |
+| `GET /api/v1/companies/{companyId}/join-requests` | `?page&size` | `200 PageResponse` | Chỉ trả yêu cầu `PENDING` (cả danh sách và tổng phân trang); trả `snake_case`; dành cho `COMPANY:member.manage` |
 | `POST /api/v1/companies/{companyId}/join-requests/{requestId}/approve` | Body tùy chọn `{ roleIds?: UUID[] }` (tối đa 100) | `204` | Duyệt và gán vai trò trong cùng transaction; gán lỗi thì không duyệt/không tạo thành viên. Chỉ cần `COMPANY:member.manage` nếu bỏ body hoặc `roleIds` rỗng; gán vai trò kèm theo cần `COMPANY:role.manage` và tuân thủ giới hạn quyền của người duyệt |
 | `POST /api/v1/companies/{companyId}/join-requests/{requestId}/reject` | — | `204` | — |
 | `GET /api/v1/companies/{companyId}/members` | `?page&size` | `200 PageResponse` | Trả `snake_case`, gồm `roles: [{ id, name, status: ACTIVE \| INACTIVE, is_system_default }]` để hiển thị và chọn sẵn vai trò khi sửa; không cần `role.manage` ngoài quyền `member.manage` của endpoint |
@@ -389,8 +391,6 @@ Replay đọc đúng vị trí đã chọn, bỏ qua vị trí không tồn tạ
 | Hạng mục | Thực trạng | Trạng thái |
 |---|---|---|
 | Chi tiết Workspace theo ID | Dùng danh sách workspace hoặc `actor.workspaces` | Chờ BE bổ sung |
-| Tìm công ty công khai | Form gia nhập vẫn nhập companyId | Chờ BE bổ sung |
-| Lịch sử yêu cầu gia nhập của chính user | Danh sách hiện tại dành cho người quản lý công ty | Chờ BE bổ sung |
 | Quyền hiệu lực của user | `/access/permissions` là danh mục quyền | Chờ BE bổ sung |
 | Lịch sử AI Extract Job | Hiện có POST và GET theo jobId | Chờ BE bổ sung |
 | Tổng hợp KPI Dashboard | Chưa có endpoint tổng hợp | Chờ BE bổ sung |
