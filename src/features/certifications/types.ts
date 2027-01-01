@@ -1,3 +1,8 @@
+export type CertificateScope = 'SUPPLY' | 'TRANSPORT' | 'DISTRIBUTION';
+export const certificateScopeLabels: Record<CertificateScope, string> = {
+  SUPPLY: 'Cung cấp / Sản xuất', TRANSPORT: 'Vận chuyển', DISTRIBUTION: 'Phân phối',
+};
+
 export const certificateStatuses = {
   DRAFT: 'Bản nháp',
   SUBMITTED: 'Chờ duyệt',
@@ -7,6 +12,7 @@ export const certificateStatuses = {
 } as const;
 
 export interface CertificateInput {
+  scope: CertificateScope;
   number?: string;
   name: string;
   issuer: string;
@@ -37,6 +43,7 @@ export interface CertificateRevision {
 
 export interface CertificateView {
   id: string;
+  scope: CertificateScope;
   status: 'ACTIVE' | 'REVOKED';
   latestRevision: CertificateRevision;
   publishedRevision: CertificateRevision | null;

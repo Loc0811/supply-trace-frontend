@@ -10,7 +10,7 @@ import { forgetExtraction, savedExtraction } from '../api/extraction.api';
 import { useCertificates } from '../api/certificates.api';
 import { CertificateForm, PdfUploadDialog } from '../components/CertificateForm';
 import { CertificateReviewPanel, CertificateStatus } from '../components/CertificateReviewPanel';
-import { certificateStatuses, type CertificatePdf, type CertificateView } from '../types';
+import { certificateScopeLabels, certificateStatuses, type CertificatePdf, type CertificateView } from '../types';
 
 const pageSize = 5;
 const dateLabel = (date: string | null) => date ? date.split('-').reverse().join('/') : '—';
@@ -32,6 +32,7 @@ function CompanyCertificates({ companyId }: { companyId: string }) {
   const [view, setView] = useState<View | null>(null);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
+  const [scope, setScope] = useState('');
   const [newest, setNewest] = useState(true);
   const [page, setPage] = useState(0);
   const forbidden = query.isError && parseApiError(query.error).status === 403;
@@ -54,6 +55,7 @@ function CompanyCertificates({ companyId }: { companyId: string }) {
       close();
       setSearch('');
       setStatus('');
+      setScope('');
       if (!view.certificate) { setNewest(true); setPage(0); }
     }} />;
 
@@ -73,6 +75,7 @@ function CompanyCertificates({ companyId }: { companyId: string }) {
     ['APPROVED', 'REJECTED'].includes(original.latestRevision.reviewStatus));
   const term = normalizeSearchText(search);
   const filtered = items.filter((item) => {
+    if (scope && item.scope !== scope) return false;
     if (status && statusOf(item) !== status) return false;
     const { name, number, issuer } = item.latestRevision;
     return !term || normalizeSearchText(`${name} ${number ?? ''} ${issuer}`).includes(term);
@@ -88,6 +91,7 @@ function CompanyCertificates({ companyId }: { companyId: string }) {
       <p className="mt-1 line-clamp-2 text-[13px] text-on-surface-variant">{revision.scopeDescription}</p>
     </> },
     { key: 'issuer', title: 'Đơn vị cấp', className: 'w-1/4 min-w-40 wrap-anywhere', render: (item) => item.latestRevision.issuer },
+    { key: 'scope', title: 'Phạm vi', render: (item) => <span className="inline-block rounded-md bg-primary-container px-2 py-1 text-xs font-semibold whitespace-nowrap">{certificateScopeLabels[item.scope] ?? 'Chưa xác định'}</span> },
     { key: 'expiry', title: 'Hiệu lực đến', className: 'whitespace-nowrap', render: (item) => dateLabel(item.latestRevision.validUntil) },
     { key: 'status', title: 'Trạng thái', render: (item) => <CertificateStatus item={item} /> },
     { key: 'actions', title: 'Thao tác', render: (item) =>
@@ -119,15 +123,17 @@ function CompanyCertificates({ companyId }: { companyId: string }) {
         pdf: { file: null, fileId: recovery.fileId, jobId: recovery.jobId } })}>Tiếp tục đối chiếu</Button>}
     </aside>}
     <section className="flex flex-col overflow-hidden rounded-md border border-outline-variant bg-white lg:min-h-[min(699px,calc(100dvh-240px))]">
-      <div className="grid items-end gap-5 p-4 sm:p-6 md:grid-cols-[minmax(0,546fr)_minmax(190px,262fr)_minmax(160px,218fr)]">
+      <div className="grid items-end gap-5 p-4 sm:p-6 md:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
         <div className="relative">
           <Input type="search" label="Tìm chứng chỉ" placeholder="Tên chứng chỉ, số hiệu hoặc đơn vị cấp" value={search} className="pl-11"
             onChange={(event) => { setSearch(event.target.value); setPage(0); }} />
           <Search size={17} aria-hidden="true" className="pointer-events-none absolute bottom-4 left-4 text-on-surface-variant" />
         </div>
+        <Select label="Phạm vi" placeholder="" value={scope} onChange={(event) => { setScope(event.target.value); setPage(0); }}
+          options={[{ value: '', label: 'Tất cả phạm vi' }, ...Object.entries(certificateScopeLabels).map(([value, label]) => ({ value, label }))]} />
         <Select label="Trạng thái" placeholder="" value={status} onChange={(event) => { setStatus(event.target.value); setPage(0); }}
           options={[{ value: '', label: 'Tất cả trạng thái' }, ...Object.entries(certificateStatuses).map(([value, label]) =>
-            ({ value, label: `${label} (${items.filter((item) => statusOf(item) === value).length})` }))]} />
+            ({ value, label: `${label} (${items.filter((item) => (!scope || item.scope === scope) && statusOf(item) === value).length})` }))]} />
         <Button variant="secondary" className="min-h-[49px] rounded-md! border border-outline-variant bg-white! enabled:hover:bg-surface!"
           onClick={() => { setNewest(!newest); setPage(0); }}>
           {newest ? <>Mới nhất trước <ArrowDown size={16} aria-hidden="true" /></> : <>Cũ nhất trước <ArrowUp size={16} aria-hidden="true" /></>}
@@ -137,7 +143,7 @@ function CompanyCertificates({ companyId }: { companyId: string }) {
         className="[&>div]:rounded-none [&>div]:border-x-0 [&>div]:border-t-0 [&_thead]:bg-surface-container [&_th]:text-[13px] [&_td]:h-[82px] [&_td]:text-[13px]"
         loading={query.isPending} error={query.isError ? forbidden ? 'Bạn không có quyền xem mục này.' : 'Chưa tải được danh sách chứng nhận.' : undefined}
         onRetry={forbidden ? undefined : () => void query.refetch()}
-        emptyText={term || status ? 'Không tìm thấy chứng chỉ phù hợp.' : 'Chưa có chứng chỉ.'} />
+        emptyText={term || status || scope ? 'Không tìm thấy chứng chỉ phù hợp.' : 'Chưa có chứng chỉ.'} />
       {query.isSuccess && <footer className="mt-auto flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6 [&>div]:mt-0 [&>div]:flex-wrap">
         <p role="status" className="text-sm text-on-surface-variant">
           {filtered.length ? `Hiển thị ${start + 1}–${start + rows.length} trong ${filtered.length} chứng chỉ` : '0 chứng chỉ'}
