@@ -56,14 +56,14 @@ export function NavigationDrawer({ activeWorkspace, activeWorkspaceId, companyNa
   const workspaceBase = activeWorkspaceId ? `/workspaces/${activeWorkspaceId}` : null;
 
   return <div className="flex h-full min-h-0 flex-col bg-inverse-surface font-inter text-sidebar-text">
-    <Link to={hasCompany ? '/home/dashboard' : '/onboarding/company'} onClick={onNavigate} className="flex h-20 shrink-0 items-center gap-[18px] px-6 text-[21px] font-bold leading-[25px] text-white">
+    <Link to={hasCompany ? '/home/dashboard' : admin ? '/admin/companies' : '/onboarding/company'} onClick={onNavigate} className="flex h-20 shrink-0 items-center gap-[18px] px-6 text-[21px] font-bold leading-[25px] text-white">
       <Box size={22} strokeWidth={1.8} className="shrink-0 text-primary" aria-hidden="true" />Supply Trace
     </Link>
 
     {hasCompany ? <WorkspaceSwitcher activeWorkspace={activeWorkspace} companyName={companyName} onNavigate={onNavigate} />
       : <div className="mx-4 mb-[18px] mt-[11px] min-h-[65px] shrink-0 rounded-[5px] bg-sidebar-hover px-[13px] py-2.5">
-        <p className="text-[15px] font-bold leading-[18px] text-white">Chưa có công ty</p>
-        <p className="mt-2 text-xs text-sidebar-muted">Tài khoản cá nhân</p>
+        <p className="text-[15px] font-bold leading-[18px] text-white">{admin ? 'Quản trị hệ thống' : 'Chưa có công ty'}</p>
+        <p className="mt-2 text-xs text-sidebar-muted">{admin ? 'Tài khoản quản trị' : 'Tài khoản cá nhân'}</p>
       </div>}
 
     <p className="mb-3.5 shrink-0 px-[25px] text-[11px] font-bold leading-[13px] text-sidebar-muted">ĐIỀU HƯỚNG</p>
@@ -84,6 +84,7 @@ export function NavigationDrawer({ activeWorkspace, activeWorkspaceId, companyNa
           <MenuLink to="/home/certifications" onNavigate={onNavigate}>Chứng nhận</MenuLink>
           <MenuLink to="/home/locations" onNavigate={onNavigate}>Địa điểm</MenuLink>
           <MenuLink to="/home/members" onNavigate={onNavigate}>Vai trò công ty</MenuLink>
+            <MenuLink to="/home/company/audit-logs" onNavigate={onNavigate}>Nhật ký công ty</MenuLink>
           {transport && <MenuLink to="/home/transport/vehicles" onNavigate={onNavigate}>Phương tiện</MenuLink>}
           {supply && <MenuLink to="/home/supplier/batches" onNavigate={onNavigate}>Lô cung cấp</MenuLink>}
           {logistics && <MenuLink to="/home/transport/trips" onNavigate={onNavigate}>Chuyến công ty</MenuLink>}
@@ -113,6 +114,7 @@ export function NavigationDrawer({ activeWorkspace, activeWorkspaceId, companyNa
         </MenuGroup>}
         {admin && <MenuGroup label="Quản trị hệ thống" icon={ShieldCheck} active={activeGroup === 'admin'} open={expanded === 'admin'} onToggle={() => toggle('admin')}>
           <MenuLink to="/admin/companies" onNavigate={onNavigate}>Công ty và tài khoản</MenuLink>
+          <MenuLink to="/admin/units" onNavigate={onNavigate}>Đơn vị tính</MenuLink>
           <MenuLink to="/admin/audit-logs" onNavigate={onNavigate}>Nhật ký hệ thống</MenuLink>
           <MenuLink to="/admin/dlt" onNavigate={onNavigate}>Xử lý sự kiện lỗi</MenuLink>
         </MenuGroup>}

@@ -11,6 +11,7 @@ interface NavbarProps { onOpenMobileMenu: () => void; mobileMenuOpen: boolean }
 export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
   const actor = useAuthStore((s) => s.actor);
   const hasCompany = Boolean(actor?.company);
+  const admin = actor?.systemRoles.includes('SYSTEM_ADMIN');
   const { logout, isPending } = useLogout();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -35,6 +36,11 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
   const workspace = actor?.workspaces.find((item) => item.id === workspaceId);
   const breadcrumb = location.pathname.startsWith('/onboarding/company') || location.pathname === '/home/company/find' ? 'Công ty / Tìm công ty'
     : location.pathname === '/home/company' ? 'Công ty / Quản lý chung'
+    : location.pathname === '/home/company/audit-logs' ? 'Công ty / Nhật ký công ty'
+    : location.pathname === '/admin/companies' ? 'Quản trị hệ thống / Công ty và tài khoản'
+    : location.pathname === '/admin/units' ? 'Quản trị hệ thống / Đơn vị tính'
+    : location.pathname === '/admin/audit-logs' ? 'Quản trị hệ thống / Nhật ký hệ thống'
+    : location.pathname === '/admin/dlt' ? 'Quản trị hệ thống / Xử lý sự kiện lỗi'
     : location.pathname === '/home/members' ? 'Công ty / Vai trò công ty'
     : location.pathname === '/home/locations' ? 'Công ty / Địa điểm'
     : location.pathname === '/home/certifications' ? 'Công ty / Chứng nhận'
@@ -66,7 +72,7 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
   return <header className="relative z-40 flex h-[72px] shrink-0 items-center justify-between gap-2 border-b border-outline-variant bg-surface-container-low px-3 lg:px-8">
     <div className="flex min-w-0 items-center gap-3">
       <button type="button" onClick={onOpenMobileMenu} className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-surface lg:hidden" aria-label="Mở menu" aria-expanded={mobileMenuOpen} aria-controls="mobile-navigation"><Menu size={22} /></button>
-      <Link to={hasCompany ? '/home/dashboard' : '/onboarding/company'} className="flex min-w-0 items-center gap-2 lg:hidden"><Box size={22} className="shrink-0 text-link" /><span className="truncate font-bold">Supply Trace</span></Link>
+      <Link to={hasCompany ? '/home/dashboard' : admin ? '/admin/companies' : '/onboarding/company'} className="flex min-w-0 items-center gap-2 lg:hidden"><Box size={22} className="shrink-0 text-link" /><span className="truncate font-bold">Supply Trace</span></Link>
       <p className="hidden truncate text-sm text-on-surface-variant lg:block">{breadcrumb}</p>
     </div>
     <div className="flex shrink-0 items-center gap-1 sm:gap-4">

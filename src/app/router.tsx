@@ -77,6 +77,18 @@ export function AppRouter({ isBootstrapping }: { isBootstrapping: boolean }) {
           </Route>
         </Route>
 
+        <Route element={<SystemAdminGuard />}>
+          <Route element={<AppLayout />}>
+            <Route path="/admin">
+              <Route index element={<Navigate to="companies" replace />} />
+              <Route path="companies" element={<AdminModerationPage />} />
+              <Route path="units" element={<AdminModerationPage units />} />
+              <Route path="audit-logs" element={<AdminAuditLogsPage />} />
+              <Route path="dlt" element={<AdminDltPage />} />
+            </Route>
+          </Route>
+        </Route>
+
         {/* Authenticated Workspace / Company App Shell */}
         <Route element={<CompanyGuard redirectTo="/onboarding/company" />}>
           <Route element={<AppLayout />}>
@@ -85,6 +97,7 @@ export function AppRouter({ isBootstrapping }: { isBootstrapping: boolean }) {
               <Route index element={<Navigate to="dashboard" replace />} />
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="company" element={<CompanyProfilePage />} />
+              <Route path="company/audit-logs" element={<AdminAuditLogsPage companyScope />} />
               <Route path="company/find" element={<CompanyOnboardingPage />} />
               <Route path="members" element={<CompanyRolesPage />} />
               <Route path="workspaces" element={<WorkspaceListPage />} />
@@ -131,15 +144,6 @@ export function AppRouter({ isBootstrapping }: { isBootstrapping: boolean }) {
               <Route path="trace" element={<WorkspaceTracePublicationsPage />} />
             </Route>
 
-            {/* System Admin scope (ready for BE Sprint 6) */}
-            <Route element={<SystemAdminGuard />}>
-              <Route path="/admin">
-                <Route index element={<Navigate to="companies" replace />} />
-                <Route path="companies" element={<AdminModerationPage />} />
-                <Route path="audit-logs" element={<AdminAuditLogsPage />} />
-                <Route path="dlt" element={<AdminDltPage />} />
-              </Route>
-            </Route>
           </Route>
         </Route>
       </Route>
