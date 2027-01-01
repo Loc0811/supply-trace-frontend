@@ -291,18 +291,29 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 
 ## 6. API Sprint 6 và các hạng mục còn chờ
 
-### 6.1 Xác minh email và đặt lại mật khẩu
+### 6.1 Xác minh email, đặt lại và đổi mật khẩu
 
 `UserView` gồm `{ id, email, fullName, status, emailVerifiedAt }`. `emailVerifiedAt` là ISO-8601 hoặc `null`. trường này cũng có trong `GET /api/v1/auth/me -> user`.
 
 | Method & Path | Request | Response | Quy tắc |
 |---|---|---|---|
-| `POST /api/v1/auth/verify-email/request` | — | `202`, không body | Cần đăng nhập. Đã xác minh vẫn trả 202. Token dùng một lần, TTL 24 giờ. |
+| `POST /api/v1/auth/verify-email/request` | `{ email }` | `202`, không body | Công khai. Phản hồi trung lập kể cả email không tồn tại, đã xác minh hoặc tài khoản không ACTIVE. Token dùng một lần, TTL 24 giờ. Cooldown trả 429. |
+| `POST /api/v1/auth/verify-email/preview` | `{ token }` | `200 { email }` | Công khai, thuộc rate limit nhóm auth. Chỉ đọc email từ token EMAIL_VERIFICATION còn hạn, chưa dùng và tài khoản ACTIVE; không tiêu thụ token hoặc kích hoạt cooldown gửi mail. Token sai mục đích/sai/hết hạn/đã dùng hoặc tài khoản không hoạt động trả 422. Token chỉ gửi trong body POST. |
 | `POST /api/v1/auth/verify-email/confirm` | `{ token }` | `204` | Công khai. Token sai/hết hạn/đã dùng hoặc tài khoản không hoạt động trả 422. |
-| `POST /api/v1/auth/password-reset/request` | `{ email }` | `202`, không body | Công khai, luôn trả 202 với email hợp lệ dù email không tồn tại. Token TTL 30 phút, chỉ tạo cho tài khoản ACTIVE. |
+| `POST /api/v1/auth/password-reset/request` | `{ email }` | `202`, không body | Công khai, trả 202 trung lập với email hợp lệ dù email không tồn tại, trừ khi còn cooldown hoặc vượt rate limit (429). Token TTL 30 phút, chỉ tạo cho tài khoản ACTIVE. |
+| `POST /api/v1/auth/password-reset/preview` | `{ token }` | `200 { email }` | Công khai, thuộc rate limit nhóm auth. Chỉ đọc email từ token PASSWORD_RESET còn hạn, chưa dùng và tài khoản ACTIVE; không tiêu thụ token hoặc kích hoạt cooldown gửi mail. Token sai mục đích/sai/hết hạn/đã dùng hoặc tài khoản không hoạt động trả 422. Token chỉ gửi trong body POST. |
 | `POST /api/v1/auth/password-reset/confirm` | `{ token, newPassword }` | `204` | Công khai. Mật khẩu 12–72 ký tự và tối đa 72 byte UTF-8. Token dùng một lần, sai/hết hạn/đã dùng trả 422. Thành công thu hồi mọi phiên với PASSWORD_CHANGED và ngắt WebSocket. |
+| `POST /api/v1/auth/change-password` | `{ currentPassword, newPassword }` | `204` | Cần đăng nhập và tài khoản ACTIVE. Mật khẩu hiện tại sai trả 422 với detail `Current password is incorrect.`; mật khẩu mới phải có 12–72 ký tự, tối đa 72 byte UTF-8 và khác mật khẩu hiện tại (422 nếu vi phạm). Thành công thu hồi mọi phiên với PASSWORD_CHANGED và ngắt WebSocket. FE xóa token cục bộ và yêu cầu đăng nhập lại. |
 
-Token xác minh/đặt lại không xuất hiện trong HTTP response hoặc audit. Backend lưu SHA-256 hash. Hiện chưa tích hợp nhà cung cấp gửi email. Để thử local, bật `APP_AUTH_DEV_LOG_ACCOUNT_TOKENS=true` và profile `dev` hoặc `local`. mặc định cờ này là `false`. Log dev chứa token cần bảo vệ như mật khẩu. Mỗi lần xác nhận thành công vô hiệu hóa các token còn lại cùng mục đích của tài khoản.
+Đăng ký mới tự tạo token xác minh trong cùng transaction với User và gửi email sau commit. Mặc định `APP_AUTH_REQUIRE_EMAIL_VERIFICATION=true`: đăng nhập chỉ thành công khi email đã được xác minh. Chỉ khi mật khẩu đúng và tài khoản ACTIVE, email chưa xác minh mới trả `403` với ProblemDetail có `detail: "Email has not been verified."`, `code: "EMAIL_NOT_VERIFIED"`; mật khẩu sai hoặc tài khoản không hoạt động vẫn trả lỗi đăng nhập thông thường. FE có thể mở màn gửi lại email xác minh mà không cần JWT. Có thể đặt cờ này thành `false` khi cần bỏ yêu cầu xác minh ở môi trường local. Migration V13 backfill tài khoản đã tồn tại; Bootstrap Admin mới được đánh dấu xác minh khi tạo.
+
+Hai API gửi email có cooldown **300 giây**, tính riêng theo từng mục đích và email đã chuẩn hóa (trim, lowercase), áp dụng cả với email không tồn tại trước khi tra DB. Yêu cầu tiếp theo khi chưa hết hạn trả `429 Too Many Requests` kèm `Retry-After: <số giây còn lại>`; request bị chặn không kéo dài thời hạn. Email vừa đăng ký cũng được đánh dấu cooldown xác minh 5 phút sau commit. Cooldown vẫn có hiệu lực khi `APP_RATE_LIMIT_ENABLED=false`; giới hạn theo IP của nhóm auth là lớp bảo vệ riêng. Header `Retry-After` được CORS expose để FE đọc được. FE chờ đúng thời gian này trước khi gửi lại; `202` không tiết lộ tài khoản có tồn tại hay đã xác minh hay chưa. Body thiếu trường bắt buộc/null hoặc email sai định dạng vẫn trả 400 theo validation chung.
+
+Token xác minh/đặt lại không xuất hiện trong HTTP response hoặc audit. Backend lưu SHA-256 hash. Mỗi lần xác nhận thành công vô hiệu hóa các token còn lại cùng mục đích của tài khoản.
+
+Backend hỗ trợ gửi email SMTP bất đồng bộ sau khi transaction lưu token đã commit, không chờ SMTP trước khi trả `202`. Bật `APP_MAIL_ENABLED=true`, cấu hình `MAIL_HOST`, `MAIL_PORT` (mặc định `587`), `MAIL_USERNAME`, `MAIL_PASSWORD` và `APP_MAIL_FROM` (mặc định lấy `MAIL_USERNAME` nếu không khai báo). Với Gmail dùng `smtp.gmail.com`, STARTTLS và mật khẩu ứng dụng. `APP_FRONTEND_BASE_URL` mặc định `http://localhost:5173`; email chứa liên kết `{APP_FRONTEND_BASE_URL}/verify-email?token=...` (hạn 24 giờ) hoặc `{APP_FRONTEND_BASE_URL}/reset-password?token=...` (hạn 30 phút), khớp route FE.
+
+Mặc định `APP_MAIL_ENABLED=false`. Khi tắt mail, thiếu sender/địa chỉ gửi, queue đầy hoặc SMTP lỗi, API vẫn giữ phản hồi an toàn; `202` không cam kết email đã được giao và cooldown vẫn được áp dụng. Hàng đợi có giới hạn và không lưu bền; người dùng có thể yêu cầu gửi lại sau cooldown. Kiểm tra SMTP không tham gia `/actuator/health`. Để thử local không cần SMTP, có thể bật `APP_AUTH_DEV_LOG_ACCOUNT_TOKENS=true` và profile `dev` hoặc `local` (mặc định cờ là `false`), hoặc tắt `APP_AUTH_REQUIRE_EMAIL_VERIFICATION` để cho phép đăng nhập chưa xác minh. Log dev chứa token cần bảo vệ như mật khẩu; log lỗi gửi mail không chứa token hoặc liên kết chứa token.
 
 ### 6.2 Chuyển chủ sở hữu công ty
 
