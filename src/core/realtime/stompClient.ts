@@ -1,5 +1,5 @@
 import { Client, type IMessage, type StompSubscription } from '@stomp/stompjs';
-import { getAccessToken } from '@core/api/tokens';
+import { getAccessToken, getSessionVersion } from '@core/api/tokens';
 
 export type StompHandler<T = unknown> = (payload: T, raw: IMessage) => void;
 
@@ -33,6 +33,7 @@ class RealtimeStompManager {
     if (!token) return;
 
     if (this.client?.active) return;
+    const session = getSessionVersion();
 
     const client = new Client({
       brokerURL: resolveWsUrl(),
@@ -41,7 +42,7 @@ class RealtimeStompManager {
       heartbeatOutgoing: 10_000,
       beforeConnect: () => {
         const latestToken = getAccessToken();
-        if (!latestToken) {
+        if (!latestToken || session !== getSessionVersion() || this.client !== client) {
           void client.deactivate();
           return;
         }
@@ -50,7 +51,7 @@ class RealtimeStompManager {
         };
       },
       onConnect: () => {
-        if (this.client !== client) return;
+        if (this.client !== client || session !== getSessionVersion()) return;
         this.resubscribeAll();
         this.connectionListeners.forEach((cb) => cb(true));
         if (this.hasConnectedOnce) {
@@ -75,16 +76,17 @@ class RealtimeStompManager {
   }
 
   disconnect(): void {
+    const target = this.client;
+    this.client = null;
     this.connectionListeners.forEach((cb) => cb(false));
     this.hasConnectedOnce = false;
     this.subscriptions.forEach((entry) => {
       entry.stompSub = null;
     });
-    if (this.client) {
-      const target = this.client;
-      this.client = null;
-      void target.deactivate();
-    }
+    this.subscriptions.clear();
+    this.reconnectListeners.clear();
+    this.connectionListeners.clear();
+    if (target) void target.deactivate();
   }
 
   subscribe<T = unknown>(destination: string, handler: StompHandler<T>): () => void {
@@ -100,6 +102,7 @@ class RealtimeStompManager {
 
     return () => {
       if (!entry.handlers.delete(listener) || entry.handlers.size) return;
+      if (this.subscriptions.get(destination) !== entry) return;
       this.subscriptions.delete(destination);
       entry.stompSub?.unsubscribe();
     };
@@ -125,8 +128,10 @@ class RealtimeStompManager {
   }
 
   private attach(entry: ManagedSubscription): void {
-    if (!this.client?.connected) return;
-    entry.stompSub = this.client.subscribe(entry.destination, (message) => {
+    if (!this.client?.connected || entry.stompSub || this.subscriptions.get(entry.destination) !== entry) return;
+    const client = this.client, session = getSessionVersion();
+    entry.stompSub = client.subscribe(entry.destination, (message) => {
+      if (this.client !== client || session !== getSessionVersion()) return;
       let payload: unknown;
       try {
         payload = message.body ? JSON.parse(message.body) : null;
