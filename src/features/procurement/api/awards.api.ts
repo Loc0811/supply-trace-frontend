@@ -14,8 +14,6 @@ export function useSupplyAwards(scope: OrderScope, orderId: string, page: number
     queryKey: [...root(scope), 'detail', orderId, 'awards', page], retry: false,
     queryFn: async ({ signal }) => {
       const params = new URLSearchParams({ page: String(page), size: '10' });
-      params.append('sort', 'selectedAt,desc');
-      params.append('sort', 'id,desc');
       return (await apiClient.get<PageResponse<SupplyAward>>(`${path(scope, orderId)}/awards`, { signal, params })).data;
     },
   });

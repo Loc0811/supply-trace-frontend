@@ -1,3 +1,4 @@
+import { readPage } from '@shared/utils/listQuery';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '@core/auth/auth.store';
@@ -7,7 +8,6 @@ import { useUnits } from '@features/catalog';
 import { useSupplyCandidates } from '@features/procurement';
 import { Button, Input, LoadingSpinner, Pagination, Select, Table, type TableColumn } from '@shared/components';
 import { formatDateTime, formatQuantity } from '@shared/utils/format';
-import { normalizeSearchText } from '@shared/utils/search';
 import { batchError, useBatchOrder, useWorkspaceBatch, useWorkspaceBatches } from '../api/batches.api';
 import { BatchStatus } from '../components/BatchStatus';
 import { batchStatuses, type BatchView } from '../types';
@@ -19,26 +19,23 @@ export function WorkspaceBatchesPage() {
 }
 
 function WorkspaceBatchList({ companyId, workspaceId }: { companyId: string; workspaceId: string }) {
-  const query = useWorkspaceBatches(companyId, workspaceId);
   const mappings = useSupplyCandidates({ companyId, workspaceId }, true);
   const units = useUnits();
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '', status = params.get('status') ?? '', batchId = params.get('batch');
+  const page = readPage(params.get('page'));
+  const query = useWorkspaceBatches(companyId, workspaceId, { q, status: status || undefined, page });
   const [draft, setDraft] = useState(q);
   useEffect(() => { setDraft(q); }, [q]);
   const error = query.error || mappings.error || units.error;
   useEffect(() => { if (error) useUiStore.getState().toastError(batchError(error)); }, [error]);
   const product = (b: BatchView) => mappings.data?.find((m) => m.supplierCompanyId === b.supplierCompanyId && m.supplierProductId === b.supplierProductId);
   const unit = (id: string) => units.data?.find((u) => u.id === id)?.code;
-  const term = normalizeSearchText(q);
-  const rows = (query.data ?? []).filter((b) => (!status || b.status === status) && normalizeSearchText(
-    [b.code, product(b)?.supplierCompanyName, product(b)?.supplierProductName].join(' ')).includes(term));
-  const totalPages = Math.ceil(rows.length / 10);
-  const requested = Number(params.get('page') ?? 0);
-  const page = Number.isSafeInteger(requested) && requested >= 0 ? Math.min(requested, Math.max(0, totalPages - 1)) : 0;
+  const rows = query.data?.content ?? [];
+  const totalPages = query.data?.totalPages ?? 0;
   function update(key: string, value: string, replace = true) {
     const next = new URLSearchParams(params);
-    if (key !== 'batch') next.delete('page');
+    if (key !== 'batch' && key !== 'page') next.delete('page');
     if (value) next.set(key, value); else next.delete(key);
     setParams(next, { replace });
   }
@@ -57,14 +54,14 @@ function WorkspaceBatchList({ companyId, workspaceId }: { companyId: string; wor
     <section className="overflow-hidden rounded-md border border-outline-variant bg-white">
       <div className="grid items-end gap-4 p-4 sm:p-6 md:grid-cols-2">
         <form className="flex min-w-0 items-end gap-2" onSubmit={(e) => { e.preventDefault(); update('q', draft.trim()); }}>
-          <Input label="Tìm lô" type="search" value={draft} placeholder="Tìm mã lô, sản phẩm, nhà cung cấp" onChange={(e) => setDraft(e.target.value)} />
+          <Input label="Tìm lô" type="search" maxLength={100} value={draft} placeholder="Tìm mã lô, sản phẩm, nhà cung cấp" onChange={(e) => setDraft(e.target.value)} />
           <Button type="submit" className="min-h-[49px] shrink-0">Tìm</Button>
         </form>
         <Select label="Trạng thái" placeholder="" value={status} onChange={(e) => update('status', e.target.value)}
           options={[{ value: '', label: 'Tất cả trạng thái' }, ...Object.entries(batchStatuses).map(([value, label]) => ({ value, label }))]} />
       </div>
       {query.error && parseApiError(query.error).status === 403 ? <p className="p-5 text-sm text-on-surface-variant">Bạn không có quyền xem lô của không gian này.</p> :
-        <Table caption="Danh sách lô của không gian" columns={columns} dataSource={rows.slice(page * 10, page * 10 + 10)} rowKey={(b) => b.id}
+        <Table caption="Danh sách lô của không gian" columns={columns} dataSource={rows} rowKey={(b) => b.id}
           loading={query.isPending} error={query.isError ? 'Chưa tải được danh sách lô.' : undefined} onRetry={() => void query.refetch()} emptyText="Chưa có lô phù hợp." />}
       <div className="p-5"><Pagination page={page} totalPages={totalPages} onPageChange={(p) => update('page', String(p))} /></div>
     </section>

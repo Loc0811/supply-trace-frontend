@@ -8,6 +8,7 @@ export interface PageResponse<T> {
   size: number;
   totalElements: number;
   totalPages: number;
+  totalCapped?: boolean;
 }
 
 export interface PageParams {

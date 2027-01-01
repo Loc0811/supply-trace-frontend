@@ -1,3 +1,4 @@
+import { listQueryError } from '@shared/utils/listQuery';
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@core/api/client';
@@ -14,6 +15,7 @@ export function quantityMilli(value: string | number | null) {
   return match ? BigInt(match[1]) * 1000n + BigInt((match[2] ?? '').padEnd(3, '0')) : null;
 }
 export function receivingError(e: unknown) {
+  const listError = listQueryError(e); if (listError) return listError;
   const { status } = parseApiError(e);
   return status === 403 ? 'Bạn không có quyền xác nhận hoặc xem nhận hàng trong không gian này.' : status === 409 ? 'Lô đã được nhận hoặc phân bổ chuyến đã thay đổi. Vui lòng kiểm tra dữ liệu mới.' : status === 422 ? 'Kiểm tra lô đang giao, số lượng không vượt lượng chuẩn bị và ảnh POD đã xác minh thuộc công ty nhận.' : status === 404 ? 'Không tìm thấy dữ liệu trong không gian này.' : status === 429 ? 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.' : 'Chưa hoàn tất thao tác nhận hàng. Vui lòng thử lại.';
 }
@@ -35,7 +37,7 @@ export function useReceivingError(error: unknown) {
 }
 export function useReceipts(scope: ReceivingScope, page: number) {
   return useQuery({ queryKey: [...receivingKey(scope), 'receipts', page], retry: false,
-    queryFn: async ({ signal }) => (await apiClient.get<PageResponse<ReceiptView>>(`/workspaces/${scope.workspaceId}/receipts`, { signal, params: { page, size: 10, sort: ['receivedAt,desc', 'id,desc'] }, paramsSerializer: { indexes: null } })).data });
+    queryFn: async ({ signal }) => (await apiClient.get<PageResponse<ReceiptView>>(`/workspaces/${scope.workspaceId}/receipts`, { signal, params: { page, size: 10 }, paramsSerializer: { indexes: null } })).data });
 }
 export function useReceipt(scope: ReceivingScope, id: string) {
   return useQuery({ queryKey: [...receivingKey(scope), 'receipt', id], enabled: !!id, retry: false,
@@ -45,16 +47,7 @@ export function useInventorySummary(scope: ReceivingScope) {
   return useQuery({ queryKey: [...receivingKey(scope), 'inventory', 'summary'], retry: false,
     queryFn: async ({ signal }) => (await apiClient.get<InventorySummary>(`/workspaces/${scope.workspaceId}/inventory/summary`, { signal })).data });
 }
-export function useInventoryEntries(scope: ReceivingScope) {
-  return useQuery({ queryKey: [...receivingKey(scope), 'inventory', 'entries'], retry: false,
-    queryFn: async ({ signal }) => {
-      const rows = new Map<string, InventoryEntry>();
-      for (let page = 0; page < 20; page++) {
-        const { data } = await apiClient.get<PageResponse<InventoryEntry>>(`/workspaces/${scope.workspaceId}/inventory/entries`, { signal, params: { page, size: 100, sort: ['recordedAt,desc', 'id,desc'] }, paramsSerializer: { indexes: null } });
-        data.content.forEach((entry) => rows.set(entry.id, entry));
-        if (page + 1 >= data.totalPages) return [...rows.values()].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt) || b.id.localeCompare(a.id));
-      }
-      throw new Error('Chưa tải đầy đủ sổ nhập kho.');
-    },
-  });
+export function useInventoryEntries(scope: ReceivingScope, workspaceProductId = '', page = 0) {
+ return useQuery({queryKey: [...receivingKey(scope), 'inventory', 'entries', workspaceProductId, page], retry: false,
+ queryFn: async ({ signal }) => (await apiClient.get<PageResponse<InventoryEntry>>('/workspaces/'+scope.workspaceId+'/inventory/entries', { signal, params: { workspaceProductId: workspaceProductId || undefined, page, size: 10 } })).data });
 }

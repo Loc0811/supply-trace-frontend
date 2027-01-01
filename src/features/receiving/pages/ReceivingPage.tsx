@@ -26,7 +26,8 @@ function Receiving({ scope }: { scope: ReceivingScope }) {
   </>;
 }
 function Incoming({ scope }: { scope: ReceivingScope }) {
-  const batches = useWorkspaceBatches(scope.companyId, scope.workspaceId), units = useUnits(), workspaces = useWorkspaceList(scope.companyId);
+  const [page, setPage] = useState(0);
+  const batches = useWorkspaceBatches(scope.companyId, scope.workspaceId, { page, status: ['READY', 'ALLOCATED', 'IN_TRANSIT'] }), units = useUnits(), workspaces = useWorkspaceList(scope.companyId);
   const distribution = useAuthStore((s) => s.actor?.bundles.includes('DISTRIBUTION'));
   const canConfirm = distribution && workspaces.data?.some((w) => w.id === scope.workspaceId && w.ownerCompanyId === scope.companyId);
   const [selected, setSelected] = useState<BatchView | null>(null);
@@ -41,7 +42,8 @@ function Incoming({ scope }: { scope: ReceivingScope }) {
   return <>
     <section className="overflow-hidden rounded-md border border-outline-variant bg-white"><h2 className="p-5 text-lg font-semibold">Lịch nhận hàng</h2>
       {batches.isError ? <div className="space-y-3 p-5"><p className="text-sm text-on-surface-variant">{parseApiError(batches.error).status === 403 ? 'Bạn không có quyền xem lô hàng.' : 'Chưa tải được lịch nhận.'}</p>{parseApiError(batches.error).status !== 403 && <Button variant="secondary" onClick={() => void batches.refetch()}>Thử lại</Button>}</div> :
-        <Table caption="Lô hàng trong không gian" columns={columns} dataSource={(batches.data ?? []).filter((b) => ['READY', 'ALLOCATED', 'IN_TRANSIT'].includes(b.status))} rowKey={(b) => b.id} loading={batches.isPending} emptyText="Chưa có lô chờ nhận." />}
+        <Table caption="Lô hàng trong không gian" columns={columns} dataSource={batches.data?.content ?? []} rowKey={(b) => b.id} loading={batches.isPending} emptyText="Chưa có lô chờ nhận." />}
+      <footer className="p-5"><Pagination page={page} totalPages={batches.data?.totalPages ?? 0} onPageChange={setPage} /></footer>
     </section>
     {selected && <ReceiptForm scope={scope} batch={selected} unit={units.data?.find((u) => u.id === selected.unitId)} onClose={() => setSelected(null)} />}
   </>;

@@ -1,3 +1,4 @@
+import { readPage } from '@shared/utils/listQuery';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
@@ -7,7 +8,6 @@ import { useUiStore } from '@core/ui/ui.store';
 import { supplierProducts, useProducts, useUnits } from '@features/catalog';
 import { Button, Input, LoadingSpinner, Pagination, Select, Table, type TableColumn } from '@shared/components';
 import { formatDateTime, formatQuantity } from '@shared/utils/format';
-import { normalizeSearchText } from '@shared/utils/search';
 import { batchError, useBatchOrder, useSupplierBatch, useSupplierBatches } from '../api/batches.api';
 import { BatchPreparationForm } from '../components/BatchPreparationForm';
 import { BatchReadiness } from '../components/BatchReadiness';
@@ -21,10 +21,11 @@ export function SupplierBatchesPage() {
 
 function BatchList({ companyId }: { companyId: string }) {
   const [params, setParams] = useSearchParams();
-  const query = useSupplierBatches(companyId);
   const products = useProducts(supplierProducts(companyId), null);
   const units = useUnits();
   const q = params.get('q') ?? '', status = params.get('status') ?? '', batchId = params.get('batch');
+  const page = readPage(params.get('page'));
+  const query = useSupplierBatches(companyId, { q, status: status || undefined, page });
   const [draft, setDraft] = useState(q);
   useEffect(() => { setDraft(q); }, [q]);
   const error = query.error || products.error || units.error;
@@ -33,15 +34,11 @@ function BatchList({ companyId }: { companyId: string }) {
   }, [error]);
   const byId = new Map(products.data?.items.map((p) => [p.id, p]));
   const byUnit = new Map(units.data?.map((u) => [u.id, u]));
-  const term = normalizeSearchText(q);
-  const filtered = (query.data ?? []).filter((b) => (!status || b.status === status)
-    && normalizeSearchText([b.code, b.id, byId.get(b.supplierProductId)?.code, byId.get(b.supplierProductId)?.name].join(' ')).includes(term));
-  const totalPages = Math.ceil(filtered.length / 10);
-  const requested = Number(params.get('page') ?? 0);
-  const page = Number.isSafeInteger(requested) && requested >= 0 ? Math.min(requested, Math.max(0, totalPages - 1)) : 0;
+  const filtered = query.data?.content ?? [];
+  const totalPages = query.data?.totalPages ?? 0;
   function update(key: string, value: string, replace = true) {
     const next = new URLSearchParams(params);
-    if (key !== 'batch') next.delete('page');
+    if (key !== 'batch' && key !== 'page') next.delete('page');
     if (value) next.set(key, value); else next.delete(key);
     setParams(next, { replace });
   }
@@ -63,18 +60,18 @@ function BatchList({ companyId }: { companyId: string }) {
     <section className="overflow-hidden rounded-md border border-outline-variant bg-white">
       <div className="grid items-end gap-4 p-4 sm:p-6 md:grid-cols-[minmax(0,2fr)_minmax(180px,1fr)]">
         <form className="flex min-w-0 items-end gap-2" onSubmit={(e) => { e.preventDefault(); update('q', draft.trim()); }}>
-          <Input label="Tìm lô" type="search" placeholder="Tìm mã lô hoặc tên sản phẩm" value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <Input label="Tìm lô" type="search" maxLength={100} placeholder="Tìm mã lô hoặc tên sản phẩm" value={draft} onChange={(e) => setDraft(e.target.value)} />
           <Button type="submit" className="min-h-[49px] shrink-0" aria-label="Tìm kiếm"><Search size={18} aria-hidden="true" /></Button>
         </form>
         <Select label="Trạng thái" placeholder="" value={status} options={[{ value: '', label: 'Tất cả trạng thái' },
           ...Object.entries(batchStatuses).map(([value, label]) => ({ value, label }))]} onChange={(e) => update('status', e.target.value)} />
       </div>
-      <Table caption="Danh sách lô cung cấp" columns={columns} dataSource={filtered.slice(page * 10, page * 10 + 10)} rowKey={(b) => b.id}
+      <Table caption="Danh sách lô cung cấp" columns={columns} dataSource={filtered} rowKey={(b) => b.id}
         loading={query.isPending} error={query.isError ? 'Chưa tải được danh sách lô.' : undefined}
         onRetry={query.error && parseApiError(query.error).status === 403 ? undefined : () => void query.refetch()}
-        emptyText={query.data?.length ? 'Không tìm thấy lô phù hợp.' : 'Chưa có lô cung cấp. Lô được tạo khi nhà cung cấp được chọn cho đơn.'} />
+        emptyText={q || status ? 'Không tìm thấy lô phù hợp.' : 'Chưa có lô cung cấp. Lô được tạo khi nhà cung cấp được chọn cho đơn.'} />
       <footer className="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-6">
-        <p role="status" className="text-sm text-on-surface-variant">{filtered.length} lô</p>
+        <p role="status" className="text-sm text-on-surface-variant">{query.data?.totalElements ?? 0} lô</p>
         <Pagination page={page} totalPages={totalPages} onPageChange={(p) => update('page', String(p))} />
       </footer>
     </section>

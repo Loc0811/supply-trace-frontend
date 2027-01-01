@@ -1,5 +1,7 @@
+import { cleanQuery, listQueryError } from '@shared/utils/listQuery';
+import type { ListQuery } from '@shared/utils/listQuery';
 import { useEffect } from 'react';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@core/api/client';
 import { withIdempotencyKey } from '@core/api/idempotency';
 import { getSessionVersion } from '@core/api/tokens';
@@ -13,27 +15,11 @@ const path = (scope: OrderScope) => `/workspaces/${scope.workspaceId}/supply-ord
 const orderKey = ({ companyId, workspaceId }: OrderScope) =>
   ['company', companyId, 'workspace', workspaceId, 'supply-orders'] as const;
 
-export function useSupplyOrders(scope: OrderScope) {
-  const query = useInfiniteQuery({
-    queryKey: [...orderKey(scope), 'list'],
-    initialPageParam: 0,
-    retry: false,
-    queryFn: async ({ pageParam, signal }) => {
-      const params = new URLSearchParams({ page: String(pageParam), size: '100' });
-      params.append('sort', 'created_at,desc');
-      params.append('sort', 'id,desc');
-      return (await apiClient.get<PageResponse<SupplyOrder>>(path(scope), { params, signal })).data;
-    },
-    getNextPageParam: (last) => last.page + 1 < last.totalPages ? last.page + 1 : undefined,
+export function useSupplyOrders(scope: OrderScope, params: ListQuery & { selectionMethod?: string; shippingResponsibility?: string; deliveryDeadlineFrom?: string; deliveryDeadlineTo?: string; sortBy?: string } = {}) {
+  return useQuery({
+    queryKey: [...orderKey(scope), 'list', params], retry: false,
+    queryFn: async ({ signal }) => (await apiClient.get<PageResponse<SupplyOrder>>(path(scope), { params: cleanQuery({ page: 0, size: 10, ...params }), signal })).data,
   });
-
-  // The API has no search or status counts. Bound automatic reads and keep later pages accessible.
-  const { data, hasNextPage, isFetching, isError, fetchNextPage } = query;
-  useEffect(() => {
-    if (hasNextPage && !isFetching && !isError && data && data.pages.length < 20) void fetchNextPage();
-  }, [data, hasNextPage, isFetching, isError, fetchNextPage]);
-
-  return query;
 }
 
 export function useSupplyOrder(scope: OrderScope, orderId: string) {
@@ -81,6 +67,7 @@ export function useOrderMutation(scope: OrderScope) {
 }
 
 export function orderErrorMessage(error: unknown) {
+  const listError = listQueryError(error); if (listError) return listError;
   const { status, detail } = parseApiError(error);
   if (status === 403) return 'Bạn không có quyền quản lý đơn cung cấp trong không gian này.';
   if (status === 404) return 'Không tìm thấy đơn cung cấp hoặc sản phẩm đã chọn.';
@@ -113,10 +100,10 @@ export function useOrderProduct(scope: OrderScope, orders: SupplyOrder[]) {
 
 export function useOrderError(error: unknown, detail = false) {
   const status = error ? parseApiError(error).status : 0;
-  const message = status === 403 ? 'Bạn không có quyền xem đơn cung cấp này.'
+  const message = listQueryError(error) ?? (status === 403 ? 'Bạn không có quyền xem đơn cung cấp này.'
     : status === 404 ? 'Không tìm thấy đơn cung cấp hoặc không gian làm việc.'
     : status === 429 ? 'Quá nhiều yêu cầu. Vui lòng thử lại sau.'
-    : detail ? 'Không tải được chi tiết đơn cung cấp.' : 'Không tải được danh sách đơn cung cấp.';
+    : detail ? 'Không tải được chi tiết đơn cung cấp.' : 'Không tải được danh sách đơn cung cấp.');
   useEffect(() => {
     if (error) useUiStore.getState().toastError(message);
   }, [error, message]);

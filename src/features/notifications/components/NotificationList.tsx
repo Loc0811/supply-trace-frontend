@@ -23,7 +23,7 @@ export function NotificationList({ userId, compact = false, headingId, onNavigat
   useEffect(() => { if (query.error) useUiStore.getState().toastError(notificationError(query.error)); }, [query.error]);
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(timer); }, []);
   const unique = new Map<string, NotificationView>();
-  for (const page of query.data?.pages ?? []) for (const item of page.content) if (!unique.has(item.id)) unique.set(item.id, item);
+  for (const page of query.data?.pages ?? []) for (const item of page.items) if (!unique.has(item.id)) unique.set(item.id, item);
   const items = [...unique.values()];
   const recent = (item: NotificationView) => Date.parse(item.createdAt) >= now - 24 * 60 * 60_000;
   const groups = [{ title: 'Mới', items: items.filter(recent) }, { title: 'Trước đó', items: items.filter((item) => !recent(item)) }].filter((group) => group.items.length);

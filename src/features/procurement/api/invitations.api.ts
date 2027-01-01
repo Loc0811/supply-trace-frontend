@@ -15,8 +15,6 @@ export function useInvitations(scope: OrderScope, orderId: string, page: number)
     retry: false,
     queryFn: async ({ signal }) => {
       const params = new URLSearchParams({ page: String(page), size: '10' });
-      params.append('sort', 'createdAt,desc');
-      params.append('sort', 'id,desc');
       return (await apiClient.get<PageResponse<SupplyInvitation>>(
         `${path(scope, orderId)}/invitations`, { signal, params })).data;
     },

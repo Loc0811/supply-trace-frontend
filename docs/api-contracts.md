@@ -8,7 +8,11 @@
 
 - **Base URL:** Prefix `/api/v1` (mặc định qua Vite proxy tới `http://localhost:8080`). Khi đặt `VITE_API_BASE_URL`, chỉ đặt origin (ví dụ `http://localhost:8080`), **không** nối `/api/v1`.
 - **Kiểu định danh & ngày giờ:** Mọi ID là `UUID` (`string`); thời điểm là ISO-8601 `Instant` (`2026-12-28T07:00:00Z`); ngày là `YYYY-MM-DD` (`LocalDate`).
-- **Phân trang (`PageResponse<T>`):** Query params `?page=0&size=20&sort=...` (0-indexed). Response luôn có `{ content, page, size, totalElements, totalPages }`.
+- **Phân trang (`PageResponse<T>`):** Query params `?page=0&size=20` (0-indexed). Response giữ `{ content, page, size, totalElements, totalPages }` và thêm `totalCapped: boolean` (mặc định false). BE ép size về tối đa 100; size phải là số nguyên dương, page là số nguyên không âm; giá trị sai định dạng/ngoài miền integer trả 400. `page * min(size,100) > 10000` trả 400; FE cần thu hẹp bộ lọc để tránh deep OFFSET. Không gửi `sort`, kể cả rỗng: BE trả 400. Chỉ dùng `sortBy` hoặc `sortDir` whitelist tại endpoint có hỗ trợ.
+- **Query Zero-Trust:** Mọi `q`/`keyword` trim, rỗng là không lọc, tối đa 100 ký tự; vượt trần trả 400 ProblemDetail. Tìm chuỗi không phân biệt hoa thường; `!`, `%`, `_` là ký tự literal. Company/workspace discover, batches và trips ưu tiên UUID chuẩn bằng so khớp PK thay vì tìm chuỗi. Mọi enum/filter sai, UUID/ngày/cursor sai định dạng, tham số singleton bị lặp, `from > to` đều trả 400; lỗi nghiệp vụ thao tác ghi vẫn giữ contract riêng. Ngày query là Instant ISO-8601, năm 0001..9999. Mọi tham số mới đều optional.
+- **Timeout truy vấn:** Các transaction đọc danh sách/tìm kiếm dùng timeout 5 giây. Khi hết thời gian truy vấn, BE trả 503 ProblemDetail và yêu cầu thu hẹp bộ lọc.
+- **Tổng bản ghi:** BE bỏ COUNT nếu trang đầu chưa đầy. Audit trả tổng tối đa 10.000 và `totalCapped=true` khi còn nhiều hơn; không dùng số tổng này như tổng tuyệt đối khi bị capped. Cursor feed không trả total và không chạy COUNT.
+- **Thứ tự cố định:** Các danh sách luôn có khóa ID phụ để ổn định phân trang. Mặc định timestamp mới nhất trước cho batches/products/trips/orders/certificates/notifications; cycles theo `startedOn DESC, id DESC`; units theo `code ASC, id ASC`; locations theo `name ASC, id ASC`; activity types theo `name ASC, id DESC`; vehicles theo `plateNumber ASC, id ASC`; versions/revisions theo số phiên bản giảm dần rồi `id DESC`; receipts/entries theo `receivedAt`/`recordedAt DESC, id DESC`. Supply awards dùng `selectedAt DESC, id DESC` vì entity không có createdAt. Các lịch sử List ownership transfer, lời mời/giá/award vận tải và phân công chuyến trả tối đa 200 bản ghi mới nhất, thứ tự thời điểm tương ứng DESC rồi ID DESC.
 - **Lỗi chuẩn RFC 7807 (`ProblemDetail`):** `{ status, detail, title?, correlationId?, errors?: [{ field, message }] }`, kèm header `Retry-After` khi trả `429`.
 - **Public Trace & Presigned S3:** Không dùng `apiClient` có gắn Bearer cho `GET /api/v1/public/trace/**` và cho bước `PUT uploadUrl` lên MinIO/R2.
 - **Lưu ý quan trọng:** Các ghi chú endpoint trong file `src/features/*/index.tsx` của scaffold có một số path cũ không khớp BE — **luôn lấy đường dẫn trong tài liệu này làm chuẩn**.
@@ -87,8 +91,8 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | Method & Path | Payload chính | Response / Status | Ghi chú |
 |---|---|---|---|
 | `POST /api/v1/companies` | `{ name, taxCode? }` | `201 CompanyView` | **`@Idempotent`**; 1 user tối đa 1 công ty đang tham gia |
-| `GET /api/v1/companies/discover` | `?q&page&size` | `200 PageResponse<DiscoveryItem>` | Cần đăng nhập, không cần có công ty. Trả camelCase `{ id, name, taxCode, createdAt, memberCount, bundles, relationStatus }`; chỉ công ty ACTIVE, không trả chủ sở hữu/email nhân sự. `q` trim, tối đa 254 ký tự (422 nếu vượt), tìm tên/mã số thuế không phân biệt hoa thường hoặc UUID chính xác; `%`, `_`, `!` được hiểu là ký tự thường. `memberCount` chỉ đếm membership ACTIVE chưa rời; `bundles` là mã gói ACTIVE chưa tắt, sắp theo mã, có thể `[]`. `relationStatus` theo user đăng nhập: ACTIVE/SUSPENDED (chưa rời) ưu tiên hơn PENDING, còn lại NONE. Sắp xếp `createdAt DESC, id ASC`; bỏ qua sort tùy ý của client. |
-| `GET /api/v1/companies/my-join-requests` | `?page&size` | `200 PageResponse<MyJoinRequest>` | Cần đăng nhập. Chỉ lịch sử yêu cầu của user hiện tại, trả camelCase `{ id, companyId, companyName, taxCode, message, status, createdAt, reviewedAt }`; `reviewedAt` có thể null, trạng thái PENDING/APPROVED/REJECTED/CANCELLED. Bao gồm cả yêu cầu tới công ty đã SUSPENDED/ARCHIVED. Sắp xếp `createdAt DESC, id ASC`; bỏ qua sort tùy ý của client. |
+| `GET /api/v1/companies/discover` | `?q&page&size` | `200 PageResponse<DiscoveryItem>` | Cần đăng nhập, không cần có công ty. Trả camelCase `{ id, name, taxCode, createdAt, memberCount, bundles, relationStatus }`; chỉ công ty ACTIVE, không trả chủ sở hữu/email nhân sự. `q` trim, tối đa 100 ký tự (400 nếu vượt), tìm tên/mã số thuế không phân biệt hoa thường hoặc UUID chính xác; `%`, `_`, `!` được hiểu là ký tự thường. `memberCount` chỉ đếm membership ACTIVE chưa rời; `bundles` là mã gói ACTIVE chưa tắt, sắp theo mã, có thể `[]`. `relationStatus` theo user đăng nhập: ACTIVE/SUSPENDED (chưa rời) ưu tiên hơn PENDING, còn lại NONE. Sắp xếp `createdAt DESC, id ASC`; từ chối sort tùy ý với 400. |
+| `GET /api/v1/companies/my-join-requests` | `?page&size` | `200 PageResponse<MyJoinRequest>` | Cần đăng nhập. Chỉ lịch sử yêu cầu của user hiện tại, trả camelCase `{ id, companyId, companyName, taxCode, message, status, createdAt, reviewedAt }`; `reviewedAt` có thể null, trạng thái PENDING/APPROVED/REJECTED/CANCELLED. Bao gồm cả yêu cầu tới công ty đã SUSPENDED/ARCHIVED. Sắp xếp `createdAt DESC, id ASC`; từ chối sort tùy ý với 400. |
 | `GET /api/v1/companies/{companyId}` | — | `200 CompanyView` | `{ id, name, taxCode, ownerUserId, status }` |
 | `PATCH /api/v1/companies/{companyId}` | `{ name?, taxCode? }` | `200 CompanyView` | Đổi tên kích hoạt xóa cache Public QR (6.2) |
 | `POST /api/v1/companies/{companyId}/join-requests` | `{ message? }` | `201 { id, status }` | Người ngoài gửi bằng `companyId` (UUID) |
@@ -103,7 +107,7 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `POST /api/v1/companies/{companyId}/bundles/{bundleCode}/enable` | — | `204` | `SUPPLY \| TRANSPORT \| DISTRIBUTION` |
 | `POST /api/v1/companies/{companyId}/bundles/{bundleCode}/disable` | — | `204` | Bị chặn `422` nếu còn nghiệp vụ mở |
 | `POST /api/v1/workspaces` | `{ name, description? }` | `201 WorkspaceView` | **`@Idempotent`**; cần bundle `DISTRIBUTION` |
-| `GET /api/v1/workspaces` | `?page&size` | `200 PageResponse` | Trả `snake_case`, gồm `owner_company_name`; **hiện chưa có `GET /workspaces/{workspaceId}`** |
+| `GET /api/v1/workspaces` | `?q&relation&page&size` | `200 PageResponse` | q tìm tên workspace hoặc tên công ty chủ quản; relation: owned/partner. Trả `snake_case`, gồm `owner_company_name`; **hiện chưa có `GET /workspaces/{workspaceId}`** |
 | `GET /api/v1/workspaces/discover` | `?q&page&size` | `200 PageResponse` | Workspace và công ty chủ quản phải `ACTIVE`, loại workspace công ty mình sở hữu; `q` tìm tên/mô tả/tên công ty hoặc UUID chính xác, không phân biệt hoa/thường với chuỗi văn bản; trả `relation_status` của công ty hiện tại; sắp xếp mới nhất trước |
 | `GET /api/v1/workspaces/my-join-requests` | `?page&size` | `200 PageResponse` | Lịch sử yêu cầu tham gia của công ty hiện tại; gồm tên workspace, công ty chủ quản và kết quả duyệt; sắp xếp mới nhất trước |
 | `PATCH /api/v1/workspaces/{workspaceId}` | `{ name?, description? }` | `200 WorkspaceView` | Đổi tên kích hoạt xóa cache Public QR |
@@ -111,13 +115,13 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `GET /api/v1/workspaces/{workspaceId}/join-requests` | `?page&size` | `200 PageResponse` | Trả `snake_case` |
 | `POST /api/v1/workspaces/{workspaceId}/join-requests/{requestId}/approve` | — | `204` | Khi duyệt, BE tự thêm người gửi (`requested_by`) vào thành viên workspace nếu người đó vẫn là nhân viên `ACTIVE` của công ty xin tham gia. |
 | `POST /api/v1/workspaces/{workspaceId}/join-requests/{requestId}/reject` | — | `204` | — |
-| `GET /api/v1/workspaces/{workspaceId}/companies` | `?page&size` | `200 PageResponse` | Trả `snake_case`, gồm `id` (`workspaceCompanyId`), `permissions` và `bundles: BundleCode[]` của từng công ty. |
+| `GET /api/v1/workspaces/{workspaceId}/companies` | `?q&status&page&size` | `200 PageResponse` | q tìm tên công ty; status: ACTIVE/SUSPENDED/LEFT. Trả `snake_case`, gồm `id` (`workspaceCompanyId`), `permissions` và `bundles: BundleCode[]` của từng công ty. |
 | `GET /api/v1/workspaces/{workspaceId}/my-permissions` | — | `200 string[]` | Trần quyền của chính công ty trong workspace. Yêu cầu `canManageWorkspacePeople` như màn Vai trò. Mảng rỗng khi công ty chưa được cấp quyền nào. |
 | `PUT /api/v1/workspaces/{workspaceId}/companies/{workspaceCompanyId}/permissions` | `{ permissions: string[] }` | `204` | Thiết lập trần quyền (ceiling) cho công ty đối tác |
 | `POST /api/v1/workspaces/{workspaceId}/companies/{workspaceCompanyId}/suspend` | — | `204` | — |
 | `POST /api/v1/workspaces/{workspaceId}/companies/{workspaceCompanyId}/remove` | — | `204` | — |
 | `POST /api/v1/workspaces/{workspaceId}/companies/{workspaceCompanyId}/reactivate` | — | `204` | — |
-| `GET /api/v1/workspaces/{workspaceId}/members` | `?page&size` | `200 PageResponse` | Trả `snake_case` nhân sự của công ty mình trong workspace |
+| `GET /api/v1/workspaces/{workspaceId}/members` | `?q&status&page&size` | `200 PageResponse` | q tìm họ tên hoặc tên vai trò đã gán; status: ACTIVE/REVOKED. Trả `snake_case` nhân sự của công ty mình trong workspace |
 | `POST /api/v1/workspaces/{workspaceId}/members` | `{ companyMembershipId }` | `201 { id, status }` | Cử nhân viên vào workspace |
 | `DELETE /api/v1/workspaces/{workspaceId}/members/{workspaceMembershipId}` | — | `204` | Gỡ nhân viên khỏi workspace |
 
@@ -128,13 +132,13 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `GET /api/v1/units` | `?page&size` | `200 PageResponse<UnitView>` | `{ id, code, name, allowsFraction, active }` |
 | `POST /api/v1/units` | `{ code, name, allowsFraction }` | `201 UnitView` | Yêu cầu `SYSTEM:unit.manage` (FE Sprint 6) |
 | `PATCH /api/v1/units/{unitId}` | `{ code?, name?, allowsFraction?, active? }` | `200 UnitView` | Yêu cầu `SYSTEM:unit.manage` (FE Sprint 6) |
-| `GET /api/v1/companies/{companyId}/locations` | `?page&size` | `200 PageResponse<LocationView>` | Địa điểm thuộc Company; có trường optional `workspaceId` |
+| `GET /api/v1/companies/{companyId}/locations` | `?q&status&page&size` | `200 PageResponse<LocationView>` | q tìm name/address; status: ACTIVE/INACTIVE. Địa điểm thuộc Company; có trường optional `workspaceId` |
 | `POST /api/v1/companies/{companyId}/locations` | `{ workspaceId?, name, address, latitude?, longitude? }` | `201 LocationView` | — |
 | `PATCH /api/v1/companies/{companyId}/locations/{locationId}` | `{ workspaceId?, name?, address?, latitude?, longitude?, status?, clearCoordinates? }` | `200 LocationView` | `status: ACTIVE \| INACTIVE` |
-| `GET /api/v1/companies/{companyId}/supplier-products` | `?page&size` | `200 PageResponse<SupplierView>` | Path thật là `supplier-products` |
+| `GET /api/v1/companies/{companyId}/supplier-products` | `?q&status&page&size` | `200 PageResponse<SupplierView>` | q tìm code/name; status: ACTIVE/INACTIVE. Path thật là `supplier-products` |
 | `POST /api/v1/companies/{companyId}/supplier-products` | `{ code, name, description? }` | `201 SupplierView` | — |
 | `PATCH /api/v1/companies/{companyId}/supplier-products/{productId}` | `{ code?, name?, description?, status? }` | `200 SupplierView` | Đổi tên kích hoạt xóa cache Public QR |
-| `GET /api/v1/workspaces/{workspaceId}/products` | `?page&size` | `200 PageResponse<WorkspaceView>` | `{ id, workspaceId, code, name, unitId, specification, status, version }` |
+| `GET /api/v1/workspaces/{workspaceId}/products` | `?q&status&page&size` | `200 PageResponse<WorkspaceView>` | q tìm code/name; status: ACTIVE/INACTIVE. `{ id, workspaceId, code, name, unitId, specification, status, version }` |
 | `POST /api/v1/workspaces/{workspaceId}/products` | `{ code, name, unitId, specification? }` | `201 WorkspaceView` | — |
 | `PATCH /api/v1/workspaces/{workspaceId}/products/{productId}` | `{ code?, name?, unitId?, specification?, status? }` | `200 WorkspaceView` | Đổi tên kích hoạt xóa cache Public QR |
 | `GET /api/v1/companies/{companyId}/supplier-products/{productId}/mapping-workspaces` | — | `200 MappingWorkspace[]` | Trả các không gian công ty tham gia với `workspaceId, workspaceName, ownerCompanyName, canRequest, hasPendingProposal, approvedCount`. Chọn được khi `canRequest && !hasPendingProposal`, kể cả khi đã có liên kết được duyệt. |
@@ -144,13 +148,14 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `POST /api/v1/workspaces/{workspaceId}/product-mappings/{mappingId}/approve` | `{ workspaceProductId?, newWorkspaceProduct?: { code, name, unitId, specification? }, note? }` | `200 MappingView` | Duyệt `PENDING` với `WORKSPACE:mapping.approve`. Bắt buộc chọn đúng một cách, dùng sản phẩm có sẵn hoặc tạo mới trong cùng giao dịch. Tạo mới cần thêm `WORKSPACE:product.manage` (`403` nếu thiếu). `specification` chứa `description, grade, variety, origin, packaging, netWeight, ingredients, storageInstructions, certificationStandard`. Trả `422` nếu gửi cả hai, thiếu đích hoặc sản phẩm ngừng hoạt động, `404` nếu đích ngoài không gian, `409` nếu trùng cặp hoặc mã sản phẩm. |
 | `POST /api/v1/workspaces/{workspaceId}/product-mappings/{mappingId}/reject` | `{ note? }` | `200 MappingView` | Từ chối đề xuất `PENDING` kể cả khi chưa có đích. Chỉ gửi ghi chú. `note` tối đa 2.000 ký tự cho cả duyệt, từ chối và ngừng liên kết. |
 | `POST /api/v1/workspaces/{workspaceId}/product-mappings/{mappingId}/disable` | `{ note? }` | `200 MappingView` | Chỉ ngừng liên kết `APPROVED`. Từ chối và ngừng đều cần `WORKSPACE:mapping.approve`. Gửi lại sau `REJECTED` / `DISABLED` tạo bản ghi mới, giữ lịch sử cũ. |
-| `GET /api/v1/companies/{companyId}/production-cycles` | `?page&size` | `200 PageResponse<CycleView>` | `productionType: CROP \| LIVESTOCK \| AQUACULTURE \| PACKAGING_BATCH` |
+| `GET /api/v1/companies/{companyId}/production-cycles` | `?q&status&supplierProductId&page&size` | `200 PageResponse<CycleView>` | q tìm tên chu kỳ hoặc code/name sản phẩm nguồn; status: ACTIVE/COMPLETED/CANCELLED; supplierProductId là UUID. `productionType: CROP \| LIVESTOCK \| AQUACULTURE \| PACKAGING_BATCH` |
+| `GET /api/v1/companies/{companyId}/production-cycles/{cycleId}` | — | `200 CycleView` | Thành viên công ty được xem chi tiết theo ID, gồm chu kỳ đã kết thúc/hủy; `404` nếu không tồn tại hoặc thuộc công ty khác, `403` nếu không thuộc công ty trong URL. |
 | `POST /api/v1/companies/{companyId}/production-cycles` | `{ supplierProductId, name, productionType, locationId?, startedOn, expectedEndOn? }` | `201 CycleView` | — |
 | `PATCH /api/v1/companies/{companyId}/production-cycles/{cycleId}` | `{ name?, locationId?, expectedEndOn?, endedOn?, status?, version? }` | `200 CycleView` | `status: ACTIVE \| COMPLETED \| CANCELLED` |
 | `GET /api/v1/companies/{companyId}/activity-types` | `?page&size` | `200 PageResponse<TypeView>` | — |
 | `POST /api/v1/companies/{companyId}/activity-types` | `{ code, name }` | `201 TypeView` | — |
 | `PATCH /api/v1/companies/{companyId}/activity-types/{activityTypeId}` | `{ name?, status? }` | `200 TypeView` | — |
-| `GET /api/v1/companies/{companyId}/activity-types/{activityTypeId}/versions` | `?page&size&sort=versionNumber,desc` | `200 PageResponse<VersionView>` | — |
+| `GET /api/v1/companies/{companyId}/activity-types/{activityTypeId}/versions` | `?page&size` | `200 PageResponse<VersionView>` | — |
 | `POST /api/v1/companies/{companyId}/activity-types/{activityTypeId}/versions` | `{ fieldSchema }` | `201 VersionView` | `fieldSchema: { fields: [{ key, label, type, required, options?, publicTrace? }] }` (`string\|number\|date\|boolean\|enum`, tối đa 20 field) |
 | `GET /api/v1/companies/{companyId}/production-cycles/{cycleId}/journals` | `?page&size` | `200 PageResponse<JournalView>` | Gồm `latestRevision` và `publishedRevision` |
 | `POST /api/v1/companies/{companyId}/production-cycles/{cycleId}/journals` | `{ activityTypeVersionId, occurredAt, data, status, fileIds?, amendmentReason? }` | `201 JournalView` | `status: DRAFT \| SUBMITTED` |
@@ -162,7 +167,7 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `POST /api/v1/companies/{companyId}/files/presign-upload` | `{ filename, contentType, sizeBytes }` | `201 { fileId, uploadUrl, expiresAt, headers }` | Bước 1/3 upload; tiếp theo `PUT uploadUrl` không gắn Bearer |
 | `POST /api/v1/companies/{companyId}/files/{fileId}/verify` | — | `200 FileView` | Bước 3/3 xác minh file đã lên S3/MinIO |
 | `GET /api/v1/companies/{companyId}/files/{fileId}/download-url` | — | `200 { fileId, downloadUrl, expiresAt }` | Lấy link tải tạm xem PDF chứng nhận / ảnh POD |
-| `GET /api/v1/companies/{companyId}/certificates` | `?page&size` | `200 PageResponse<CertificateView>` | Gồm `currentlyValid`, `latestRevision`, `publishedRevision`, `revokedAt`; thêm `scope: SUPPLY \| TRANSPORT \| DISTRIBUTION` cố định ở cấp chứng nhận |
+| `GET /api/v1/companies/{companyId}/certificates` | `?q&status&scope&sortDir&page&size` | `200 PageResponse<CertificateView>` | q tìm name/number/issuer ở revision mới nhất; status: DRAFT/SUBMITTED/APPROVED/REJECTED/REVOKED; REVOKED lọc chứng nhận đã thu hồi, các status khác lọc chứng nhận ACTIVE và review_status mới nhất. scope: SUPPLY/TRANSPORT/DISTRIBUTION; sortDir: desc (mặc định)/asc theo createdAt rồi id. Gồm `currentlyValid`, `latestRevision`, `publishedRevision`, `revokedAt`; thêm `scope: SUPPLY \| TRANSPORT \| DISTRIBUTION` cố định ở cấp chứng nhận |
 | `POST /api/v1/companies/{companyId}/certificates` | `{ scope, number?, name, issuer, scopeDescription, validFrom, validUntil?, fileId, status }` | `201 CertificateView` | `status: DRAFT \| SUBMITTED`; `fileId` phải đã `verify`; `scope` bắt buộc, chỉ chọn gói công ty đang bật |
 | `POST /api/v1/companies/{companyId}/certificates/{certId}/revisions` | `CertificateDtos.Input` | `201 CertificateView` | Giữ nguyên `scope` của chứng nhận, không thay đổi phạm vi qua bản sửa |
 | `POST /api/v1/companies/{companyId}/certificates/{certId}/revisions/{revId}/submit` | — | `200 CertificateView` | — |
@@ -176,7 +181,7 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 
 | Method & Path | Payload chính | Response / Status | Ghi chú |
 |---|---|---|---|
-| `GET /api/v1/workspaces/{workspaceId}/supply-orders` | `?page&size` | `200 PageResponse<OrderView>` | — |
+| `GET /api/v1/workspaces/{workspaceId}/supply-orders` | `?q&status&selectionMethod&shippingResponsibility&deliveryDeadlineFrom&deliveryDeadlineTo&sortBy&page&size` | `200 PageResponse<OrderView>` | q tìm code hoặc code/name trong product_snapshot; status: DRAFT/OPEN_DIRECT/OPEN_FOR_BIDDING/BIDDING_CLOSED/AWARDED/COMPLETED/CANCELLED; selectionMethod: DIRECT/BIDDING; shippingResponsibility: SUPPLIER_ARRANGED/BUYER_PICKUP; khoảng deliveryDeadline dùng Instant, tính cả hai biên. sortBy: created_desc (mặc định), delivery_deadline_asc, delivery_deadline_desc; deadline null xếp cuối, ID phụ DESC. Giữ nguyên phạm vi đọc của bên mua/NCC. |
 | `GET /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}` | — | `200 OrderView` | — |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders` | `{ workspaceProductId, code?, selectionMethod, shippingResponsibility, requestedQuantity, bidDeadline?, deliveryDeadline? }` | `201 OrderView` | **`@Idempotent`**; `DIRECT\|BIDDING`, `SUPPLIER_ARRANGED\|BUYER_PICKUP` |
 | `PATCH /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}` | `ProcurementDtos.Update` | `200 OrderView` | Chỉ khi đang `DRAFT` |
@@ -184,21 +189,21 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/switch-to-bidding` | `{ bidDeadline, deliveryDeadline? }` | `200 OrderView` | Chuyển đơn `DIRECT` sang mở thầu |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/cancel` | — | `200 OrderView` | — |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations` | `{ supplierCompanyId, supplierProductId, offeredUnitPrice, expiresAt }` | `201 InvitationView` | **`@Idempotent`** |
-| `GET /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations` | `?page&size&sort` | `200 PageResponse<InvitationView>` | Bên mua xem lịch sử, nhà cung cấp chỉ xem lời mời của công ty mình. |
+| `GET /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations` | `?page&size` | `200 PageResponse<InvitationView>` | Bên mua xem lịch sử, nhà cung cấp chỉ xem lời mời của công ty mình. |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations/{invitationId}/cancel` | — | `200 InvitationView` | — |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations/{invitationId}/accept` | — | `200 AwardView` | **`@Idempotent`**; BE tự sinh `batchId` nguyên tử |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/invitations/{invitationId}/reject` | — | `200 InvitationView` | — |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/bids` | `{ supplierProductId, unitPrice }` | `200 BidView` | Nộp mới hoặc sửa revision giá thầu kín |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/bids/withdraw` | — | `200 BidView` | Chỉ rút khi đang nhận giá và báo giá còn `SUBMITTED`. Có thể nộp lại, giữ sản phẩm nguồn ban đầu. |
-| `GET /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/bids` | `?page&size&sort` | `200 PageResponse<BidView>` | Supplier chỉ thấy giá của chính công ty mình. `BidView.revisions` chứa `id, revisionNumber, unitPrice, current, submittedBy, submittedAt`. |
+| `GET /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/bids` | `?page&size` | `200 PageResponse<BidView>` | Supplier chỉ thấy giá của chính công ty mình. `BidView.revisions` chứa `id, revisionNumber, unitPrice, current, submittedBy, submittedAt`. |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/close-bidding` | — | `200 OrderView` | — |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/reopen-bidding` | `{ bidDeadline, deliveryDeadline? }` | `200 OrderView` | — |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/award` | `{ bidId }` | `201 AwardView` | **`@Idempotent`**; path số ít `/award`; BE tự tạo batch |
 | `POST /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/awards/{awardId}/revoke` | `{ reason, reopenMode, newBidDeadline?, newDeliveryDeadline? }` | `200 AwardView` | **`@Idempotent`**; `reopenMode: OPEN_DIRECT\|OPEN_FOR_BIDDING\|BIDDING_CLOSED` |
-| `GET /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/awards` | `?page&size&sort` | `200 PageResponse<AwardView>` | Lịch sử `ACTIVE / REVOKED` kèm `batchId`, thời điểm lựa chọn, thời điểm và lý do thu hồi. Nhà cung cấp chỉ xem quyết định của công ty mình. |
-| `GET /api/v1/companies/{companyId}/batches` | `?page&size` | `200 PageResponse<BatchView>` | Không có `POST /batches`; lô do BE tạo khi award |
+| `GET /api/v1/workspaces/{workspaceId}/supply-orders/{orderId}/awards` | `?page&size` | `200 PageResponse<AwardView>` | Lịch sử `ACTIVE / REVOKED` kèm `batchId`, thời điểm lựa chọn, thời điểm và lý do thu hồi. Nhà cung cấp chỉ xem quyết định của công ty mình. |
+| `GET /api/v1/companies/{companyId}/batches` | `?q&status&page&size` | `200 PageResponse<BatchView>` | q tìm code/UUID lô hoặc code/name sản phẩm nguồn; status lặp được, ví dụ status=RECEIVED&status=REJECTED_ON_DELIVERY. Whitelist: PREPARING/READY/ALLOCATED/IN_TRANSIT/RECEIVED/REJECTED_ON_DELIVERY/CANCELLED. Không có `POST /batches`; lô do BE tạo khi award |
 | `GET /api/v1/companies/{companyId}/batches/{batchId}` | — | `200 BatchView` | — |
-| `GET /api/v1/workspaces/{workspaceId}/batches` | `?page&size` | `200 PageResponse<BatchView>` | Góc nhìn Workspace nhận hàng |
+| `GET /api/v1/workspaces/{workspaceId}/batches` | `?q&status&page&size` | `200 PageResponse<BatchView>` | q tìm code/UUID lô, code/name sản phẩm nguồn và tên công ty NCC; status lặp được theo cùng whitelist của batches công ty. Góc nhìn Workspace nhận hàng |
 | `GET /api/v1/workspaces/{workspaceId}/batches/{batchId}` | — | `200 BatchView` | — |
 | `PATCH /api/v1/companies/{companyId}/batches/{batchId}/preparation` | `{ productionCycleId?, preparedQuantity? }` | `200 BatchView` | — |
 | `PUT /api/v1/companies/{companyId}/batches/{batchId}/certificates` | `{ certificateRevisionIds: UUID[] }` | `200 BatchView` | Method là `PUT` (thay thế danh sách) |
@@ -208,16 +213,16 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 
 | Method & Path | Payload chính | Response / Status | Ghi chú |
 |---|---|---|---|
-| `GET /api/v1/companies/{companyId}/vehicles` | `?page&size` | `200 PageResponse<VehicleView>` | `{ id, companyId, plateNumber, capacityKg, status }` |
+| `GET /api/v1/companies/{companyId}/vehicles` | `?q&status&page&size` | `200 PageResponse<VehicleView>` | q tìm plate_number; status: ACTIVE/MAINTENANCE/INACTIVE. `{ id, companyId, plateNumber, capacityKg, status }` |
 | `POST /api/v1/companies/{companyId}/vehicles` | `{ plateNumber, capacityKg? }` | `201 VehicleView` | Biển số được BE chuẩn hóa |
 | `PATCH /api/v1/companies/{companyId}/vehicles/{vehicleId}` | `{ plateNumber?, capacityKg?, status? }` | `200 VehicleView` | `ACTIVE \| INACTIVE \| MAINTENANCE` |
 | `POST /api/v1/trips` | `{ pickupSupplierCompanyId, pickupLocationId, selectionMethod?, bidDeadline? }` | `201 TripView` | **`@Idempotent`**; `selectionMethod` có thể `null` trong `TripSummary`/`TripView`; FE tạo chuyến chỉ gửi nhà cung cấp và kho lấy. Sau khi chốt tới `MANIFEST_LOCKED`, chọn phương thức qua `dispatch-internal` (`INTERNAL`), tạo `invitations` (`DIRECT`) hoặc `open-bidding` (`BIDDING`, kèm hạn nhận giá). |
 | `GET /api/v1/trips/pickup-options` | `?page&size` | `200 PageResponse<PickupOption>` | Cần `COMPANY:supply_trip.manage` hoặc `COMPANY:pickup_trip.manage`; `{ companyId, companyName, locations: [{ id, name, address }] }`; công ty mình có gói `SUPPLY`, hoặc NCC có lô `READY` giao `BUYER_PICKUP` vào workspace công ty tổ chức sở hữu; chỉ công ty/địa điểm đang hoạt động |
 | `GET /api/v1/trips/{tripId}/delivery-options` | `?page&size` | `200 PageResponse<DeliveryOption>` | Cần `canManageTrip`, chỉ `DRAFT`; `{ workspaceId, workspaceName, ownerCompanyId, ownerCompanyName, locations: [{ id, name, address }], readyBatches: [{ id, code, productCode, productName, preparedQuantity, unitCode, shippingResponsibility }] }`; kho thuộc chủ workspace, không gắn workspace khác; lô cùng NCC, đúng quyền tổ chức và trách nhiệm vận chuyển hiện có; không mở rộng quyền đọc danh mục nội bộ công ty khác |
-| `GET /api/v1/trips` | `?page&size` | `200 PageResponse<TripSummary>` | Dành cho Organizer / Carrier / Driver |
+| `GET /api/v1/trips` | `?q&status&selectionMethod&page&size` | `200 PageResponse<TripSummary>` | q tìm code/UUID; status: DRAFT/MANIFEST_LOCKED/OPEN_DIRECT/OPEN_FOR_BIDDING/BIDDING_CLOSED/CARRIER_ASSIGNED/IN_TRANSIT/COMPLETED/CANCELLED; selectionMethod: INTERNAL/DIRECT/BIDDING. Giữ ABAC Organizer/Carrier/Driver. Dành cho Organizer / Carrier / Driver |
 | `GET /api/v1/trips/{tripId}` | — | `200 TripView` | Chi tiết đầy đủ cho bên vận hành |
 | `GET /api/v1/trips/{tripId}/events` | `?page&size` | `200 PageResponse<EventView>` | Phạm vi vận hành |
-| `GET /api/v1/workspaces/{workspaceId}/trips` | `?page&size` | `200 PageResponse<TripSummary>` | Góc nhìn thu hẹp cho Workspace nhận hàng |
+| `GET /api/v1/workspaces/{workspaceId}/trips` | `?q&status&selectionMethod&page&size` | `200 PageResponse<TripSummary>` | q, status và selectionMethod giống GET /trips; giữ phạm vi stop active của workspace. Góc nhìn thu hẹp cho Workspace nhận hàng |
 | `GET /api/v1/workspaces/{workspaceId}/trips/{tripId}` | — | `200 TripView` | Chỉ chứa stop/lô thuộc `workspaceId` |
 | `GET /api/v1/workspaces/{workspaceId}/trips/{tripId}/events` | `?page&size` | `200 PageResponse<EventView>` | Cắt sự kiện đúng phạm vi chặng của workspace |
 | `POST /api/v1/trips/{tripId}/stops` | `{ workspaceId, destinationLocationId, sequenceNumber? }` | `200 StopView` | Chỉ khi `DRAFT` |
@@ -241,7 +246,7 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `GET /api/v1/trips/{tripId}/invitations` | — | `200 List<InvitationView>` | `InvitationView` bổ sung `transporterCompanyName`; FE dùng `transporterCompanyId` nếu chưa có tên |
 | `GET /api/v1/trips/{tripId}/bids` | — | `200 List<BidView>` | `BidView` bổ sung `transporterCompanyName`; FE dùng `transporterCompanyId` nếu chưa có tên |
 | `GET /api/v1/trips/{tripId}/awards` | — | `200 List<AwardView>` | `AwardView` bổ sung `transporterCompanyName`; FE dùng `transporterCompanyId` nếu chưa có tên |
-| `GET /api/v1/transport-market/trips` | `?page&size` | `200 PageResponse<MarketView>` | Bổ sung `tripCode`, `estimatedDistanceKm`, `pickup: { province, address, latitude, longitude }`, `stops: [{ sequenceNumber, province, address, latitude, longitude, transportWeightKg }]`. Địa chỉ/tọa độ/tải/khoảng cách có thể `null`; khoảng cách là tổng đường thẳng nối các điểm, không phải đường bộ. Giữ các trường `pickupProvince`, `destinationProvinces`, `stopCount`, `transportWeightKg`, `bidDeadline`. Không công khai tên khách hàng/kho, sản phẩm hoặc giá hàng. |
+| `GET /api/v1/transport-market/trips` | `?q&page&size` | `200 PageResponse<MarketView>` | q tìm code/UUID chuyến, tên/địa chỉ điểm lấy và điểm giao chưa CANCELLED, hoặc tỉnh của tọa độ theo cùng bộ ranh giới GPS. Search/filter diễn ra trước phân trang; response lộ trình vẫn ẩn tên kho/công ty/hàng/giá. Bổ sung `tripCode`, `estimatedDistanceKm`, `pickup: { province, address, latitude, longitude }`, `stops: [{ sequenceNumber, province, address, latitude, longitude, transportWeightKg }]`. Địa chỉ/tọa độ/tải/khoảng cách có thể `null`; khoảng cách là tổng đường thẳng nối các điểm, không phải đường bộ. Giữ các trường `pickupProvince`, `destinationProvinces`, `stopCount`, `transportWeightKg`, `bidDeadline`. Không công khai tên khách hàng/kho, sản phẩm hoặc giá hàng. |
 | `GET /api/v1/transport-market/invitations` | `?page&size` | `200 PageResponse<InvitationView>` | Bổ sung `tripCode`, `transportWeightKg`, `estimatedDistanceKm`, `pickup` và `stops` cùng cấu trúc công khai của `MarketView`; có thể `null` (đặc biệt response thao tác lời mời chỉ có dữ liệu gốc, chưa có lộ trình). `transporterCompanyName` giữ nguyên. |
 | `POST /api/v1/trips/{tripId}/assignments` | `{ vehicleId, driverMembershipId }` | `200 AssignmentView` | Phân công hoặc đổi xe/tài xế |
 | `GET /api/v1/trips/{tripId}/assignments` | — | `200 List<AssignmentView>` | `{ id, tripId, vehicleId, driverMembershipId, assignedAt, endedAt }` |
@@ -253,7 +258,7 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `POST /api/v1/workspaces/{workspaceId}/batches/{batchId}/receipt` | `{ receivedQuantity, podFileIds, note? }` | `201 ReceiptView` | **`@Idempotent`** (header bắt buộc); tối thiểu 1 file `image/*` thuộc công ty nhận; `0 ≤ receivedQuantity ≤ expectedQuantity`; `0` = từ chối giao (`REJECTED_ON_DELIVERY`), không sinh inventory entry |
 | `GET /api/v1/workspaces/{workspaceId}/receipts` | `?page&size` | `200 PageResponse<ReceiptView>` | Phiếu nhận bất biến (không sửa/xóa ở V1) |
 | `GET /api/v1/workspaces/{workspaceId}/receipts/{receiptId}` | — | `200 ReceiptView` | — |
-| `GET /api/v1/workspaces/{workspaceId}/inventory/entries` | `?page&size` | `200 PageResponse<EntryView>` | Path thật là `/inventory/entries` |
+| `GET /api/v1/workspaces/{workspaceId}/inventory/entries` | `?workspaceProductId&page&size` | `200 PageResponse<EntryView>` | workspaceProductId là UUID optional, lọc trong đúng workspace hiện tại. Path thật là `/inventory/entries` |
 | `GET /api/v1/workspaces/{workspaceId}/inventory/summary` | — | `200 { label, groups }` | `groups` gồm `workspace_product_id`, `product_code`, `product_name`, `unit_id`, `unit_code`, `unit_name`, `total_received_quantity`; tổng lượng thực nhận theo sản phẩm và đơn vị |
 
 ### 4.6 Public Trace & Notifications (FE Sprint 5)
@@ -268,6 +273,7 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `GET /api/v1/public/trace/{token}/certificates/{certificateId}/pdf` | — | `200 application/pdf` | **`permitAll()`**, gọi **không Bearer**; xem trực tiếp (`Content-Disposition: inline`, `Cache-Control: no-store`); chứng nhận phải thuộc bản truy xuất công khai, token sai/tạm ngừng hoặc không có PDF → `404` |
 | `GET /api/v1/public/trace/{token}/qr` | — | `200 image/png` | **`permitAll()`**, gọi **không Bearer**; ảnh QR PNG 360×360 |
 | `GET /api/v1/notifications` | `?unreadOnly=false&page=0&size=20` | `200 PageResponse<NotificationView>` | Dùng `unreadOnly=true&size=1` lấy `totalElements` làm badge số chưa đọc |
+| `GET /api/v1/notifications/feed` | `?unreadOnly=false&limit=10&cursor=...` | `200 { items: NotificationView[], nextCursor: string hoặc null, hasMore: boolean }` | Cần đăng nhập; limit 1..50, sai miền trả 400. Cursor opaque Base64URL, giữ nguyên khi gọi trang kế tiếp, không tự tạo/chỉnh sửa; cursor hỏng trả 400. Xếp createdAt DESC, id DESC với độ chính xác timestamp micro/nanosecond; đọc limit+1 để xác định hasMore, không COUNT. nextCursor null khi hết dữ liệu. Endpoint /notifications cũ giữ nguyên. |
 | `POST /api/v1/notifications/{id}/read` | — | `200 NotificationView` | — |
 | `POST /api/v1/notifications/read-all` | — | `204` | — |
 
@@ -333,7 +339,7 @@ Accept thực hiện trong một transaction, khóa công ty rồi yêu cầu, c
 
 ### 6.3 Quản trị công ty, người dùng và audit
 
-Mọi danh sách dưới đây trả `PageResponse<T> = { content, page, size, totalElements, totalPages }`. Dùng `page` từ 0, `size` tối đa 100. Các tham số `sort` không thay đổi thứ tự cố định của BE.
+Mọi danh sách dưới đây trả `PageResponse<T> = { content, page, size, totalElements, totalPages, totalCapped }`. Dùng `page` từ 0, `size` tối đa 100. Tham số `sort` bị từ chối với 400, BE áp dụng thứ tự cố định.
 
 | Method & Path | Query / Request | Response | Quyền |
 |---|---|---|---|
@@ -350,8 +356,8 @@ Mọi danh sách dưới đây trả `PageResponse<T> = { content, page, size, t
 - `AdminUserView` gồm `{ id, email, fullName, status, emailVerifiedAt, companyId, companyName, systemRoles, createdAt }`. Chưa có công ty thì các trường công ty là `null`. `systemRoles` là mảng mã role đang ACTIVE.
 - `AuditView` gồm `{ id, actorUserId, companyId, workspaceId, action, entityType, entityId, details, correlationId, occurredAt }`. `details` là JSON.
 - Danh sách công ty/người dùng sắp xếp `createdAt DESC, id DESC`. audit sắp xếp `occurredAt DESC, id DESC`.
-- `keyword` tìm chuỗi không phân biệt hoa thường, tối đa 254 ký tự, theo tên/mã số thuế công ty hoặc email/họ tên người dùng. `status` nhận đúng enum tương ứng.
-- Bộ lọc audit so khớp chính xác. `from`, `to` là ISO-8601 Instant và tính cả hai biên, `from > to` trả 422. API audit công ty luôn khóa cứng `companyId` theo path.
+- `keyword` tìm chuỗi không phân biệt hoa thường, tối đa 100 ký tự, theo tên/mã số thuế công ty hoặc email/họ tên người dùng. `status` nhận đúng enum tương ứng.
+- Audit: action/entityType được trim, bỏ qua khi rỗng, tối đa 100 ký tự; enum/độ dài query sai trả 400. Tổng audit capped 10.000, totalCapped=true nếu vượt. Bộ lọc audit so khớp chính xác. `from`, `to` là ISO-8601 Instant và tính cả hai biên, `from > to` trả 400. API audit công ty luôn khóa cứng `companyId` theo path.
 - Cấm tự khóa tài khoản đang thao tác (422). Khóa user thu hồi mọi phiên với ADMIN_REVOKE và ngắt WebSocket. Khóa công ty ngắt WebSocket các thành viên, quyền công ty bị kiểm tra lại qua trạng thái ACTIVE.
 - Các endpoint admin hoạt động ngoài CompanyGuard trên FE. không yêu cầu admin có công ty.
 
@@ -362,8 +368,9 @@ Mọi danh sách dưới đây trả `PageResponse<T> = { content, page, size, t
 | Auth | `POST /auth/login`, `/auth/register`, `/auth/refresh`, `/auth/password-reset/**` dưới `/api/v1` | IP kết nối | 60 lần / 15 phút |
 | Public trace | `/api/v1/public/trace/**` gồm QR và PDF | IP kết nối | 120 lần / phút |
 | GPS | `POST /api/v1/trips/{tripId}/gps` | userId đã xác thực | 120 request / phút |
+| Search | GET có q/keyword; company/workspace discover; admin companies/users/audit-logs; company audit-logs | userId đã xác thực, nếu chưa có thì IP | 120 request / phút |
 
-Quá giới hạn trả 429 với `application/problem+json` và header `Retry-After` tính bằng giây. FE chờ theo header, không tự gọi lại liên tục. Ngưỡng cấu hình qua `app.rate-limit.*`, `APP_RATE_LIMIT_ENABLED`, `APP_RATE_LIMIT_{AUTH|PUBLIC_TRACE|GPS}_{LIMIT|WINDOW}`. Window dùng ISO-8601 Duration như `PT1M`.
+Quá giới hạn trả 429 với `application/problem+json` và header `Retry-After` tính bằng giây. FE chờ theo header, không tự gọi lại liên tục. Ngưỡng cấu hình qua `app.rate-limit.*`, `APP_RATE_LIMIT_ENABLED`, `APP_RATE_LIMIT_{AUTH|PUBLIC_TRACE|GPS|SEARCH}_{LIMIT|WINDOW}`. Window dùng ISO-8601 Duration như `PT1M`.
 
 Redis dùng Lua atomic. Khi Redis lỗi, BE dùng bộ đếm theo từng instance với dung lượng tối đa `APP_RATE_LIMIT_FALLBACK_CAPACITY` (mặc định 20.000 khóa). nếu đầy thì request với khóa mới được đi tiếp. Không tin trực tiếp header X-Forwarded-For do client tự gửi.
 
@@ -379,7 +386,7 @@ Cần quyền `SYSTEM:audit.view_all`. Chỉ chấp nhận ba cặp topic cố �
 
 | Method & Path | Request | Response |
 |---|---|---|
-| `GET /api/v1/admin/dlt/{topic}` | `?limit=20`, BE kẹp 1..50 | `200 DltRecordView[]` |
+| `GET /api/v1/admin/dlt/{topic}` | `?limit=20`, chấp nhận 1..50, ngoài miền trả 400 | `200 DltRecordView[]` |
 | `POST /api/v1/admin/dlt/{topic}/replay` | `{ records: [{ partition, offset }] }`, 1..20 phần tử | `200 { topic, targetTopic, replayedCount, skippedCount }` |
 
 `DltRecordView` gồm `{ topic, partition, offset, key, timestamp, headers, payloadPreview }`. Timestamp là epoch milliseconds. headers là object tên header tới mảng giá trị. Preview tối đa 2.000 code point, lọc control characters và che các trường nhạy cảm trong JSON/header. Các topic khác trả 422. Topic chưa có partition trả `[]`. consumer đọc thủ công và không commit offset.
