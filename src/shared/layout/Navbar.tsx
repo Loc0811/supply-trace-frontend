@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, Box, ChevronDown, Menu } from 'lucide-react';
+import { Bell, Box, ChevronDown, Menu, ScanLine } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@core/auth/auth.store';
 import { useLogout } from '@core/auth/useLogout';
+import { QrScanner } from '@features/trace';
 
 interface NavbarProps { onOpenMobileMenu: () => void; mobileMenuOpen: boolean }
 
@@ -12,9 +13,10 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
   const { logout, isPending } = useLogout();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => { setMenuOpen(false); }, [location.key]);
+  useEffect(() => { setMenuOpen(false); setScanning(false); }, [location.key]);
   useEffect(() => {
     if (!menuOpen) return;
     const outside = (event: PointerEvent) => {
@@ -57,6 +59,7 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
     : workspace && location.pathname.endsWith('/batches') ? `${workspace.name} / Lô hàng`
     : workspace && location.pathname.endsWith('/trips') ? `${workspace.name} / Chuyến giao hàng`
     : workspace && location.pathname.endsWith('/receiving') ? `${workspace.name} / Nhập kho`
+    : workspace && location.pathname.endsWith('/trace') ? `${workspace.name} / Truy xuất QR`
     : `${workspace?.name ?? (location.pathname.startsWith('/admin') ? 'Quản trị hệ thống' : 'Công ty')} / Supply Trace`;
   return <header className="relative z-40 flex h-[72px] shrink-0 items-center justify-between gap-2 border-b border-outline-variant bg-surface-container-low px-3 lg:px-8">
     <div className="flex min-w-0 items-center gap-3">
@@ -65,6 +68,7 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
       <p className="hidden truncate text-sm text-on-surface-variant lg:block">{breadcrumb}</p>
     </div>
     <div className="flex shrink-0 items-center gap-1 sm:gap-4">
+      <button type="button" onClick={() => setScanning(true)} className="grid size-11 place-items-center rounded-md hover:bg-surface" aria-label="Quét mã QR"><ScanLine size={20} /></button>
       {hasCompany && <Link to="/home/notifications" className="grid size-11 place-items-center rounded-md hover:bg-surface" aria-label="Thông báo"><Bell size={20} /></Link>}
       <div className="relative" ref={dropdownRef}>
         <button ref={triggerRef} type="button" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-controls="account-actions" aria-label="Tài khoản" className="flex min-h-11 items-center gap-3 rounded-md px-1 hover:bg-surface sm:px-2">
@@ -78,5 +82,6 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
         </div>}
       </div>
     </div>
+    {scanning && <QrScanner onClose={() => setScanning(false)} />}
   </header>;
 }
