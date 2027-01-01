@@ -22,6 +22,7 @@ export interface FieldErrorItem {
 }
 
 export interface ProblemDetail {
+  code?: string;
   type?: string;
   title?: string;
   status: number;

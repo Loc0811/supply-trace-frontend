@@ -8,7 +8,7 @@ import {
   OnboardingGuard,
 } from '@core/guards/Guards';
 import { AppLayout } from '@shared/layout/AppLayout';
-import { LoginPage, RegisterPage } from '@features/auth';
+import { ChangePasswordPage, LoginPage, PasswordResetPage, RegisterPage, VerifyEmailPage } from '@features/auth';
 import {
   CompanyRolesPage,
   CompanyOnboardingPage,
@@ -57,6 +57,9 @@ export function AppRouter({ isBootstrapping }: { isBootstrapping: boolean }) {
       {/* Public routes (no authentication required) */}
       <Route path="/" element={<Navigate to="/home/dashboard" replace />} />
       <Route path="/trace/:token" element={<PublicTracePage />} />
+      <Route path="/forgot-password" element={<PasswordResetPage />} />
+      <Route path="/reset-password" element={<PasswordResetPage confirm />} />
+      <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route element={<SessionGate loading={isBootstrapping} />}>
       <Route element={<GuestGuard />}>
         <Route path="/login" element={<LoginPage />} />
@@ -65,6 +68,8 @@ export function AppRouter({ isBootstrapping }: { isBootstrapping: boolean }) {
 
       {/* Authenticated routes */}
       <Route element={<AuthGuard isLoading={isBootstrapping} redirectTo="/login" />}>
+        <Route path="/account/verify-email" element={<VerifyEmailPage request />} />
+        <Route path="/account/change-password" element={<ChangePasswordPage />} />
         {/* Onboarding when user does not belong to any ACTIVE company */}
         <Route element={<OnboardingGuard />}>
           <Route element={<AppLayout />}>

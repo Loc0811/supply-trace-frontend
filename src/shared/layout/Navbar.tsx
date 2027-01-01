@@ -79,6 +79,9 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
         </button>
         {menuOpen && <div id="account-actions" className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-24px)] rounded-md border border-outline-variant bg-surface-container-low p-3 shadow-xl">
           <p className="truncate text-sm font-bold">{actor?.user.fullName}</p><p className="mb-3 truncate text-xs text-on-surface-variant">{actor?.user.email}</p>
+          {actor?.user.emailVerifiedAt ? <p className="mb-2 text-xs text-on-surface-variant">Email đã xác minh</p>
+            : <Link to="/account/verify-email" className="mb-2 block min-h-10 rounded-md px-2 py-2 text-sm font-semibold text-link hover:bg-surface">Xác minh email</Link>}
+          <Link to="/account/change-password" className="mb-2 block min-h-10 rounded-md px-2 py-2 text-sm hover:bg-surface">Đổi mật khẩu</Link>
           <button type="button" disabled={isPending} onClick={() => void logout()} className="min-h-11 w-full rounded-md px-2 text-left text-sm text-error hover:bg-surface">Đăng xuất phiên này</button>
           <button type="button" disabled={isPending} onClick={() => void logout(true)} className="min-h-11 w-full rounded-md px-2 text-left text-sm hover:bg-surface">Đăng xuất mọi thiết bị</button>
         </div>}

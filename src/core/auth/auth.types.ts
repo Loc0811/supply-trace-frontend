@@ -5,6 +5,7 @@ export interface UserView {
   email: string;
   fullName: string;
   status: string;
+  emailVerifiedAt: string | null;
 }
 
 export interface Tokens {

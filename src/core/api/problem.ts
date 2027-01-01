@@ -2,6 +2,7 @@ import axios from 'axios';
 import type { FieldErrorItem, ProblemDetail } from '@shared/types/common';
 
 export class ApiError extends Error {
+  readonly code?: string;
   readonly status: number;
   readonly detail: string;
   readonly correlationId?: string;
@@ -10,6 +11,7 @@ export class ApiError extends Error {
   readonly retryAfterSeconds?: number;
 
   constructor(params: {
+    code?: string;
     status: number;
     detail: string;
     correlationId?: string;
@@ -18,6 +20,7 @@ export class ApiError extends Error {
   }) {
     super(params.detail);
     this.name = 'ApiError';
+    this.code = params.code;
     this.status = params.status;
     this.detail = params.detail;
     this.correlationId = params.correlationId;
@@ -40,6 +43,7 @@ export function parseApiError(error: unknown): ApiError {
     if (status === 429) {
       const waitText = retryAfterSeconds ? ` Vui lòng thử lại sau ${retryAfterSeconds} giây.` : '';
       return new ApiError({
+        code: typeof data?.code === 'string' ? data.code : undefined,
         status: 429,
         detail: (data?.detail || 'Bạn gửi yêu cầu quá nhanh.') + waitText,
         correlationId: data?.correlationId,
@@ -48,6 +52,7 @@ export function parseApiError(error: unknown): ApiError {
     }
 
     return new ApiError({
+      code: typeof data?.code === 'string' ? data.code : undefined,
       status,
       detail:
         data?.detail ||

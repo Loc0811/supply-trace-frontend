@@ -20,7 +20,13 @@ export const apiClient = axios.create({
   },
 });
 
-const AUTH_BYPASS_PATHS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
+const AUTH_BYPASS_PATHS = [
+  '/auth/login', '/auth/register', '/auth/refresh', '/auth/logout',
+  '/auth/password-reset/request', '/auth/password-reset/confirm',
+  '/auth/verify-email/confirm',
+  '/auth/verify-email/request',
+  '/auth/verify-email/preview', '/auth/password-reset/preview',
+];
 
 export function isAuthBypassUrl(url = ''): boolean {
   const pathname = new URL(url, 'http://local').pathname.replace(/\/$/, '');

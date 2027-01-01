@@ -1,19 +1,19 @@
 import { useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { authApi } from '@core/auth/auth.api';
-import { useAuthStore } from '@core/auth/auth.store';
-import { AUTH_ME_QUERY_KEY } from '@core/auth/useBootstrapAuth';
+import { getSessionVersion } from '@core/api/tokens';
 import { parseApiError } from '@core/api/problem';
 import { useUiStore } from '@core/ui/ui.store';
 import { registerSchema } from '../auth.schema';
 import type { RegisterPayload } from '../types';
+import { emailCooldownKey, startEmailCooldown } from './useEmailCooldown';
 
 export function useRegister() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const submitting = useRef(false);
   const wasSubmitting = useRef(false);
   const errorRef = useRef<HTMLParagraphElement>(null);
@@ -36,26 +36,16 @@ export function useRegister() {
     if (submitting.current) return;
     submitting.current = true;
     form.clearErrors('root');
-    let created = false;
+    const session = getSessionVersion();
     try {
       await authApi.register(values);
-      created = true;
-      await queryClient.cancelQueries();
-      queryClient.clear();
-      useAuthStore.getState().clearSession();
-      const tokens = await authApi.login({ email: values.email, password: values.password });
-      const actor = await authApi.me(tokens.accessToken);
-      queryClient.setQueryData(AUTH_ME_QUERY_KEY, actor);
-      useAuthStore.getState().setActor(actor);
-      useAuthStore.getState().setSession(tokens);
+      if (!mounted.current || session !== getSessionVersion()) return;
+      startEmailCooldown(emailCooldownKey('verification', values.email));
+      try { sessionStorage.setItem('verify-email:pending', values.email); } catch { /* Route state also carries the email. */ }
       form.reset();
-      navigate(actor.company ? '/home/dashboard' : '/onboarding/company', { replace: true });
+      navigate('/verify-email', { replace: true, state: { email: values.email, reason: 'registered' } });
     } catch (error) {
-      if (created) {
-        form.reset();
-        navigate('/login', { replace: true, state: { notice: 'Tài khoản đã được tạo. Vui lòng đăng nhập để tiếp tục.' } });
-        return;
-      }
+      if (!mounted.current || session !== getSessionVersion()) return;
       const problem = parseApiError(error);
       for (const field of ['fullName', 'email', 'password'] as const) {
         const message = problem.fieldErrors[field];

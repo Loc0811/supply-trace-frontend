@@ -16,10 +16,11 @@ interface AuthState {
   refreshToken: string | null;
   actor: ActorContext | null;
   isAuthenticated: boolean;
+  loginNotice: string | null;
 
   setSession: (tokens: Pick<Tokens, 'accessToken' | 'refreshToken'>) => void;
   setActor: (actor: ActorContext | null) => void;
-  clearSession: () => void;
+  clearSession: (notice?: string) => void;
 
   hasBundle: (bundle: BundleCode) => boolean;
   hasAnyBundle: (bundles: BundleCode[]) => boolean;
@@ -34,6 +35,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   refreshToken: initialRefresh,
   actor: null,
   isAuthenticated: Boolean(initialAccess && initialRefresh),
+  loginNotice: null,
 
   setSession: ({ accessToken, refreshToken }) => {
     setStoredTokens({ accessToken, refreshToken });
@@ -41,18 +43,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       accessToken,
       refreshToken,
       isAuthenticated: true,
+      loginNotice: null,
     });
   },
 
   setActor: (actor) => set({ actor }),
 
-  clearSession: () => {
+  clearSession: (notice) => {
     clearStoredTokens();
     set({
       accessToken: null,
       refreshToken: null,
       actor: null,
       isAuthenticated: false,
+      loginNotice: notice ?? null,
     });
   },
 
@@ -67,8 +71,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 }));
 
 if (typeof window !== 'undefined') {
-  window.addEventListener(AUTH_LOGOUT_EVENT, () => {
-    useAuthStore.getState().clearSession();
+  window.addEventListener(AUTH_LOGOUT_EVENT, (event) => {
+    const notice = (event as CustomEvent<{ notice?: unknown }>).detail?.notice;
+    useAuthStore.getState().clearSession(typeof notice === 'string' ? notice : undefined);
   });
 
   window.addEventListener(AUTH_TOKENS_UPDATED_EVENT, (event) => {
