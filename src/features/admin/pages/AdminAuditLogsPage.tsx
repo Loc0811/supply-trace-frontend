@@ -20,6 +20,7 @@ export function AdminAuditLogsPage({ companyScope = false }: { companyScope?: bo
   useEffect(() => { if (query.data && page >= query.data.totalPages) setPage(Math.max(0, query.data.totalPages - 1)); }, [query.data, page]);
   return <div>
     <PageHeader title={companyScope ? 'Nhật ký công ty' : 'Nhật ký hệ thống'} description={companyScope ? 'Tra cứu lịch sử thao tác trong công ty của bạn.' : 'Tra cứu lịch sử thao tác toàn hệ thống hoặc lọc theo công ty.'} />
+    {query.data && <p role="status" className="mb-4 text-sm text-on-surface-variant">{new Intl.NumberFormat('vi-VN').format(query.data.totalElements)}{query.data.totalCapped ? '+' : ''} bản ghi{query.data.totalCapped && ' • Hãy thu hẹp bộ lọc để xem kết quả chính xác hơn.'}</p>}
     <AuditFilters key={companyId ?? 'system'} companyId={companyId} onApply={(value) => { setFilter(value); setPage(0); }} />
     {query.isError ? <AdminQueryError error={query.error} onRetry={() => void query.refetch()} /> : <Table caption="Nhật ký thao tác" dataSource={query.data?.content ?? []} rowKey={(item) => item.id} loading={query.isPending} emptyText="Không có nhật ký phù hợp." pagination={{ page, totalPages: query.data?.totalPages ?? 0, onPageChange: setPage }} columns={[
       { key: 'time', title: 'Thời điểm', className: 'min-w-36', render: (item) => formatDateTime(item.occurredAt) },

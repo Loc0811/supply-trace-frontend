@@ -1,10 +1,12 @@
+import { listQueryError } from '@shared/utils/listQuery';
+import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
+import { useServerPagination } from '@shared/hooks/useServerPagination';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { parseApiError } from '@core/api/problem';
 import { useUiStore } from '@core/ui/ui.store';
 import { Button, Input, Pagination, Select, Table, type TableColumn } from '@shared/components';
-import { normalizeSearchText } from '@shared/utils/search';
-import { productPageSize, useProducts, type ProductResource } from '../api/products.api';
+import { productPageSize, useProductPage, type ProductResource } from '../api/products.api';
 import type { Product } from '../types';
 
 export const statusOptions = [
@@ -31,26 +33,22 @@ interface Props<T extends Product> {
 
 export function ProductCatalog<T extends Product>({ title, subtitle, resource, extraColumn, canManage, renderRowActions, children }: Props<T>) {
   const [dialog, setDialog] = useState<{ product?: T; readOnly: boolean } | null>(null);
-  const [page, setPage] = useState(0);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
-  const term = normalizeSearchText(search);
-  const filtering = Boolean(term || status);
-  const query = useProducts(resource, filtering ? null : page);
-  const items = query.data?.items ?? [];
-  const filtered = filtering ? items.filter((item) => (!status || item.status === status)
-    && normalizeSearchText(`${item.code} ${item.name}`).includes(term)) : items;
-  const total = filtering ? filtered.length : query.data?.total ?? 0;
-  const totalPages = Math.ceil(total / productPageSize);
+  const q = useDebouncedValue(search.trim());
+  const [page, setPage] = useServerPagination({ q, status });
+  const filtering = Boolean(q || status);
+  const query = useProductPage(resource, { q, status: status || undefined, page });
+  const items = query.data?.content ?? [], rows = items;
+  const total = query.data?.totalElements ?? 0, totalPages = query.data?.totalPages ?? 0;
   const start = page * productPageSize;
-  const rows = filtering ? filtered.slice(start, start + productPageSize) : items;
   const forbidden = query.isError && parseApiError(query.error).status === 403;
 
   useEffect(() => {
     if (query.isSuccess && page >= totalPages && page > 0) setPage(Math.max(0, totalPages - 1));
   }, [page, totalPages, query.isSuccess]);
   useEffect(() => {
-    if (query.error) useUiStore.getState().toastError(forbidden ? 'Bạn không có quyền xem danh mục này.' : 'Không tải được danh sách sản phẩm.');
+    if (query.error) useUiStore.getState().toastError(listQueryError(query.error) ?? (forbidden ? 'Bạn không có quyền xem danh mục này.' : 'Không tải được danh sách sản phẩm.'));
   }, [query.error, forbidden]);
 
   const columns: TableColumn<T>[] = [
@@ -78,8 +76,8 @@ export function ProductCatalog<T extends Product>({ title, subtitle, resource, e
     </header>
     <section className="flex flex-col overflow-hidden rounded-md border border-outline-variant bg-surface-container-low lg:min-h-[min(699px,calc(100dvh-240px))]">
       <div className={`grid items-end gap-5 p-4 sm:p-6 lg:pb-16 ${canManage ? 'md:grid-cols-[minmax(0,478fr)_minmax(0,286fr)_minmax(11rem,262fr)]' : 'md:grid-cols-[2fr_1fr]'}`}>
-        <Input label="Tìm sản phẩm" type="search" placeholder="Nhập mã hoặc tên sản phẩm" value={search}
-          onChange={(event) => { setSearch(event.target.value); setPage(0); }} />
+        <Input label="Tìm sản phẩm" type="search" maxLength={100} placeholder="Nhập mã hoặc tên sản phẩm" value={search}
+          onChange={(event) => { setSearch(event.target.value); }} />
         <Select label="Trạng thái" placeholder="" value={status} options={[{ value: '', label: 'Tất cả trạng thái' }, ...statusOptions]}
           onChange={(event) => { setStatus(event.target.value); setPage(0); }} />
         {canManage && <Button disabled={!query.isSuccess} className="min-h-11" onClick={() => setDialog({ readOnly: false })}>

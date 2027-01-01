@@ -16,7 +16,7 @@ export function useActivityTypes(companyId: string) {
       const types = new Map<string, ActivityType>();
       for (let page = 0; page < 20; page++) {
         const { data } = await apiClient.get<PageResponse<ActivityType>>(path(companyId), {
-          params: { page, size: 100, sort: 'code,asc' }, signal,
+          params: { page, size: 100 }, signal,
         });
         data.content.forEach((item) => types.set(item.id, item));
         if (page + 1 >= data.totalPages) return [...types.values()];
@@ -35,7 +35,7 @@ export function useActivityVersion(companyId: string, typeId: string, page = 0) 
     queryFn: async ({ signal }) => {
       const { data } = await apiClient.get<PageResponse<ActivityTypeVersion>>(
         `${path(companyId)}/${typeId}/versions`,
-        { params: { page, size: 1, sort: 'versionNumber,desc' }, signal },
+        { params: { page, size: 1 }, signal },
       );
       return data;
     },

@@ -21,7 +21,7 @@ export function useJournals(companyId: string, cycleId: string, page: number) {
     retry: false,
     queryFn: async ({ signal }) => {
       const { data } = await apiClient.get<PageResponse<JournalView>>(journalPath(companyId, cycleId), {
-        params: { page, size: 5, sort: 'createdAt,desc' }, signal,
+        params: { page, size: 5 }, signal,
       });
       return data;
     },
@@ -53,7 +53,7 @@ export function journalVersions(companyId: string, typeId: string) {
       for (let page = 0; page < 20; page++) {
         const { data } = await apiClient.get<PageResponse<ActivityTypeVersion>>(
           `/companies/${companyId}/activity-types/${typeId}/versions`,
-          { params: { page, size: 100, sort: 'versionNumber,desc' }, signal },
+          { params: { page, size: 100 }, signal },
         );
         data.content.forEach((version) => versions.set(version.id, version));
         if (page + 1 >= data.totalPages) return [...versions.values()];

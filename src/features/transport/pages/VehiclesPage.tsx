@@ -1,3 +1,5 @@
+import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
+import { useServerPagination } from '@shared/hooks/useServerPagination';
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useAuthStore } from '@core/auth/auth.store';
@@ -5,7 +7,7 @@ import { parseApiError } from '@core/api/problem';
 import { useUiStore } from '@core/ui/ui.store';
 import { Button, Input, Pagination, Select, Table, type TableColumn } from '@shared/components';
 import { formatQuantity } from '@shared/utils/format';
-import { useVehicles, vehicleError } from '../api/vehicles.api';
+import { useVehiclePage, vehicleError } from '../api/vehicles.api';
 import { VehicleForm } from '../components/VehicleForm';
 import { vehicleStatuses, type VehicleView } from '../types';
 
@@ -15,17 +17,14 @@ export function VehiclesPage() {
 }
 
 function VehicleList({ companyId }: { companyId: string }) {
-  const query = useVehicles(companyId);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
-  const [page, setPage] = useState(0);
   const [canManage, setCanManage] = useState(true);
   const [dialog, setDialog] = useState<{ vehicle?: VehicleView; readOnly: boolean } | null>(null);
-  const term = search.toUpperCase().replace(/[\s.-]/g, '');
-  const filtered = (query.data ?? []).filter((v) => v.plateNumber.includes(term) && (!status || v.status === status));
-  const totalPages = Math.ceil(filtered.length / 10);
-  const activePage = Math.min(page, Math.max(0, totalPages - 1));
-  const rows = filtered.slice(activePage * 10, activePage * 10 + 10);
+  const q = useDebouncedValue(search.trim());
+  const [page, setPage] = useServerPagination({ q, status });
+  const query = useVehiclePage(companyId, { q, status: status || undefined, page });
+  const rows = query.data?.content ?? [], totalPages = query.data?.totalPages ?? 0, activePage = page;
   const forbidden = query.error && parseApiError(query.error).status === 403;
   useEffect(() => { if (query.error) useUiStore.getState().toastError(vehicleError(query.error)); }, [query.error]);
   const columns: TableColumn<VehicleView>[] = [
@@ -50,8 +49,8 @@ function VehicleList({ companyId }: { companyId: string }) {
     </header>
     <section className="flex flex-col overflow-hidden rounded-md border border-outline-variant bg-white lg:min-h-[min(699px,calc(100dvh-240px))]">
       <div className="grid items-end gap-5 p-4 sm:p-6 md:grid-cols-[minmax(0,1.65fr)_minmax(200px,1fr)]">
-        <Input label="Tìm phương tiện" type="search" placeholder="Nhập biển số xe" value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(0); }} />
+        <Input label="Tìm phương tiện" type="search" maxLength={100} placeholder="Nhập biển số xe" value={search}
+          onChange={(e) => { setSearch(e.target.value); }} />
         <Select label="Trạng thái" placeholder="" value={status} options={[{ value: '', label: 'Tất cả trạng thái' },
           ...Object.entries(vehicleStatuses).map(([value, label]) => ({ value, label }))]}
           onChange={(e) => { setStatus(e.target.value); setPage(0); }} />
@@ -60,10 +59,10 @@ function VehicleList({ companyId }: { companyId: string }) {
         <Table caption="Danh sách phương tiện" columns={columns} dataSource={rows} rowKey={(v) => v.id}
           className="[&>div]:rounded-none [&>div]:border-x-0 [&_thead]:bg-surface-container [&_th]:text-[13px] [&_td]:h-[84px]"
           loading={query.isPending} error={query.isError ? 'Chưa tải được phương tiện.' : undefined} onRetry={() => void query.refetch()}
-          emptyText={query.data?.length ? 'Không tìm thấy phương tiện phù hợp.' : 'Công ty chưa có phương tiện.'} />}
+          emptyText={q || status ? 'Không tìm thấy phương tiện phù hợp.' : 'Công ty chưa có phương tiện.'} />}
       {query.isSuccess && <footer className="mt-auto flex flex-wrap items-center justify-between gap-3 p-4 sm:p-6">
         <p role="status" className="text-sm text-on-surface-variant">{rows.length
-          ? 'Hiển thị ' + (activePage * 10 + 1) + '–' + (activePage * 10 + rows.length) + ' trong ' + filtered.length + ' phương tiện' : '0 phương tiện'}</p>
+          ? 'Hiển thị ' + (activePage * 10 + 1) + '–' + (activePage * 10 + rows.length) + ' trong ' + (query.data?.totalElements ?? 0) + ' phương tiện' : '0 phương tiện'}</p>
         <Pagination page={activePage} totalPages={totalPages} onPageChange={setPage} />
       </footer>}
     </section>

@@ -1,4 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { cleanQuery } from '@shared/utils/listQuery';
+import type { ListQuery } from '@shared/utils/listQuery';
+import type { PageResponse } from '@shared/types/common';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@core/api/client';
 import { getSessionVersion } from '@core/api/tokens';
 import { readPages } from './catalogPages';
@@ -43,5 +46,11 @@ export function useSaveLocation(companyId: string) {
       void client.invalidateQueries({ queryKey });
       return data;
     },
+  });
+}
+
+export function useLocationPage(companyId: string, params: ListQuery) {
+  return useQuery({ queryKey: [...locationKey(companyId), 'page', params], placeholderData: keepPreviousData, enabled: !!companyId, retry: false,
+    queryFn: async ({ signal }) => (await apiClient.get<PageResponse<LocationView>>(path(companyId), { params: cleanQuery({ page: 0, size: 10, ...params }), signal })).data,
   });
 }

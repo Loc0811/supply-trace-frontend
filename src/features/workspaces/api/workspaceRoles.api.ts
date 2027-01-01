@@ -1,3 +1,5 @@
+import { cleanQuery } from '@shared/utils/listQuery';
+import type { ListQuery } from '@shared/utils/listQuery';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@core/api/client';
 import type { PageResponse } from '@shared/types/common';
@@ -59,8 +61,8 @@ export function useMyWorkspacePermissions(companyId: string, workspaceId: string
   });
 }
 
-export function useWorkspaceMembers(companyId: string, workspaceId: string) {
-  return useQuery({ queryKey: workspacePeopleKeys.members(companyId, workspaceId), queryFn: ({ signal }) => workspaceRolesApi.members(workspaceId, signal), enabled: Boolean(companyId && workspaceId), retry: false });
+export function useWorkspaceMembers(companyId: string, workspaceId: string, enabled = true) {
+  return useQuery({ queryKey: workspacePeopleKeys.members(companyId, workspaceId), queryFn: ({ signal }) => workspaceRolesApi.members(workspaceId, signal), enabled: Boolean(companyId && workspaceId && enabled), retry: false });
 }
 
 export function useWorkspaceRoles(companyId: string, workspaceId: string) {
@@ -69,4 +71,10 @@ export function useWorkspaceRoles(companyId: string, workspaceId: string) {
 
 export function useWorkspaceEmployees(companyId: string) {
   return useQuery({ queryKey: workspacePeopleKeys.employees(companyId), queryFn: ({ signal }) => workspaceRolesApi.employees(companyId, signal), enabled: Boolean(companyId), retry: false });
+}
+
+export function useWorkspaceMemberPage(companyId: string, workspaceId: string, params: ListQuery) {
+  return useQuery({ queryKey: [...workspacePeopleKeys.members(companyId, workspaceId), 'page', params], enabled: !!companyId && !!workspaceId, retry: false,
+    queryFn: async ({ signal }) => (await apiClient.get<PageResponse<WorkspaceMember>>('/workspaces/'+workspaceId+'/members', { params: cleanQuery({ page: 0, size: 10, ...params }), signal })).data,
+  });
 }

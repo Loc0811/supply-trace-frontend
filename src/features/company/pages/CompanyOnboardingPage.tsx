@@ -102,7 +102,7 @@ export function CompanyOnboardingPage() {
       if (next === search && page === 0) void query.refetch();
       setPage(0); setSearch(next);
     }} className="grid min-w-0 gap-4 rounded-md border border-outline-variant bg-surface-container-low p-5 sm:grid-cols-[minmax(0,1fr)_138px]">
-      <div className="relative min-w-0"><Input type="search" aria-label="Tên công ty, mã số thuế hoặc mã UUID công ty" placeholder="Nhập tên công ty, mã số thuế hoặc mã UUID công ty" maxLength={254} value={draft} onChange={(event) => setDraft(event.target.value)} className="min-h-11! py-2.5! ps-11 text-sm!" /><Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-3.5 text-on-surface-variant" /></div>
+      <div className="relative min-w-0"><Input type="search" aria-label="Tên công ty, mã số thuế hoặc mã UUID công ty" placeholder="Nhập tên công ty, mã số thuế hoặc mã UUID công ty" maxLength={100} value={draft} onChange={(event) => setDraft(event.target.value)} className="min-h-11! py-2.5! ps-11 text-sm!" /><Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-3.5 text-on-surface-variant" /></div>
       <Button type="submit" className="min-h-11">Tìm kiếm</Button>
     </form>
     <section aria-labelledby="company-discovery-heading" className="mt-5">

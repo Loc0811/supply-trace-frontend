@@ -1,3 +1,4 @@
+import { cleanQuery } from '@shared/utils/listQuery';
 import { apiClient } from '@core/api/client';
 import { withIdempotencyKey } from '@core/api/idempotency';
 import type { PageResponse } from '@shared/types/common';
@@ -16,12 +17,16 @@ async function readManagementPages<T extends { id: string }>(load: (page: number
 }
 
 export const workspaceApi = {
+  async page(params: { page: number; q?: string; relation?: string }, signal?: AbortSignal): Promise<PageResponse<Workspace>> {
+    const { data } = await apiClient.get<PageResponse<WorkspaceListItem>>('/workspaces', { params: cleanQuery({ size: 10, ...params }), signal });
+    return { ...data, content: data.content.map(({ owner_company_id, owner_company_name, ...workspace }) => ({ ...workspace, ownerCompanyId: owner_company_id, ownerCompanyName: owner_company_name })) };
+  },
   async list(page: number, signal?: AbortSignal): Promise<PageResponse<WorkspaceListItem>> {
     const { data } = await apiClient.get<PageResponse<WorkspaceListItem>>('/workspaces', { params: { page, size: 100 }, signal });
     return data;
   },
   async listAll(signal?: AbortSignal): Promise<Workspace[]> {
-    // BE has no search/relation filters. Load every page before filtering/counting locally.
+    // Complete lists are reserved for small form pickers and access lookups.
     const workspaces = new Map<string, Workspace>();
     for (let page = 0; page < 20; page += 1) {
       signal?.throwIfAborted();
@@ -64,9 +69,6 @@ export const workspaceApi = {
   },
   async companiesAll(workspaceId: string, signal?: AbortSignal): Promise<WorkspacePartner[]> {
     return readManagementPages((page) => workspaceApi.companies(workspaceId, page, signal, 100), signal);
-  },
-  async requestsAll(workspaceId: string, signal?: AbortSignal): Promise<WorkspaceIncomingRequest[]> {
-    return readManagementPages((page) => workspaceApi.requests(workspaceId, page, signal, 100), signal);
   },
   async review(workspaceId: string, requestId: string, approve: boolean): Promise<void> {
     await apiClient.post(`/workspaces/${workspaceId}/join-requests/${requestId}/${approve ? 'approve' : 'reject'}`);

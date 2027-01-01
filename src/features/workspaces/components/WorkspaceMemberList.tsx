@@ -1,3 +1,5 @@
+import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
+import { useServerPagination } from '@shared/hooks/useServerPagination';
 import { useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -10,8 +12,7 @@ import { ConfirmModal } from '@shared/components/ConfirmModal';
 import { Input } from '@shared/components/Input';
 import { Select } from '@shared/components/Select';
 import { Table, type TableColumn } from '@shared/components/Table';
-import { normalizeSearchText } from '@shared/utils/search';
-import { useWorkspaceMembers } from '../api/workspaceRoles.api';
+import { useWorkspaceMemberPage } from '../api/workspaceRoles.api';
 import { useWorkspacePeopleMutation } from '../api/useWorkspacePeopleMutation';
 import { workspaceError } from '../api/workspace.errors';
 import type { WorkspaceMember } from '../types';
@@ -21,20 +22,18 @@ import { WorkspaceQueryError } from './WorkspaceQueryError';
 
 export function WorkspaceMemberList({ companyId, workspaceId, companyName }: { companyId: string; workspaceId: string; companyName: string }) {
   const userId = useAuthStore((state) => state.actor?.user.id);
-  const query = useWorkspaceMembers(companyId, workspaceId);
   const mutation = useWorkspacePeopleMutation(companyId, workspaceId);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
-  const [page, setPage] = useState(0);
   const [adding, setAdding] = useState(false);
   const [assigning, setAssigning] = useState<WorkspaceMember | null>(null);
   const [removing, setRemoving] = useState<WorkspaceMember | null>(null);
   const lock = useRef(false);
-  const members = query.data ?? [];
-  const filtered = members.filter((member) => (!status || member.status === status)
-    && normalizeSearchText(`${member.full_name} ${member.roles.map((role) => role.name).join(' ')}`).includes(normalizeSearchText(search)));
-  const totalPages = Math.ceil(filtered.length / 10);
-  const visiblePage = Math.min(page, Math.max(0, totalPages - 1));
+  const q = useDebouncedValue(search.trim());
+  const [page, setPage] = useServerPagination({ q, status });
+  const query = useWorkspaceMemberPage(companyId, workspaceId, { q, status: status || undefined, page });
+  const members = query.data?.content ?? [], filtered = members;
+  const totalPages = query.data?.totalPages ?? 0, visiblePage = page;
   const remove = async () => {
     if (!removing || lock.current) return;
     lock.current = true;
@@ -57,12 +56,12 @@ export function WorkspaceMemberList({ companyId, workspaceId, companyName }: { c
   return <section aria-labelledby="workspace-members-title" className="rounded-md border border-outline-variant bg-surface-container-low p-5 sm:p-6">
     <header className="mb-6 flex flex-wrap items-center justify-between gap-4"><h2 id="workspace-members-title" className="text-lg font-bold">Thành viên của {companyName}</h2><div className="flex flex-wrap items-center gap-4"><Link to={`/workspaces/${workspaceId}/roles`} className="text-sm font-bold text-link hover:underline">Vai trò không gian</Link><Button className="min-h-11" disabled={!query.isSuccess || query.isFetching || mutation.isPending} onClick={() => setAdding(true)}><Plus size={18} aria-hidden="true" />Thêm thành viên</Button></div></header>
     <div className="mb-6 grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_210px_auto]">
-      <Input type="search" aria-label="Tìm thành viên" placeholder="Tìm theo tên hoặc vai trò" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} />
+      <Input type="search" maxLength={100} aria-label="Tìm thành viên" placeholder="Tìm theo tên hoặc vai trò" value={search} onChange={(event) => { setSearch(event.target.value); }} />
       <Select aria-label="Trạng thái thành viên" placeholder="" value={status} onChange={(event) => { setStatus(event.target.value); setPage(0); }} options={[{ value: '', label: 'Trạng thái: Tất cả' }, { value: 'ACTIVE', label: 'Hoạt động' }, { value: 'REVOKED', label: 'Đã gỡ' }]} />
-      <p role="status" className="text-sm text-on-surface-variant">{filtered.length} thành viên</p>
+      <p role="status" className="text-sm text-on-surface-variant">{query.data?.totalElements ?? 0} thành viên</p>
     </div>
-    {query.isError ? <WorkspaceQueryError error={query.error} onRetry={() => void query.refetch()} /> : <Table caption="Nhân sự của công ty trong không gian" columns={columns} dataSource={filtered.slice(visiblePage * 10, (visiblePage + 1) * 10)} rowKey={(member) => member.id} loading={query.isPending} emptyText="Chưa có thành viên phù hợp." pagination={{ page: visiblePage, totalPages, onPageChange: setPage }} />}
-    {adding && <WorkspaceAddMember companyId={companyId} workspaceId={workspaceId} members={members} onClose={() => setAdding(false)} />}
+    {query.isError ? <WorkspaceQueryError error={query.error} onRetry={() => void query.refetch()} /> : <Table caption="Nhân sự của công ty trong không gian" columns={columns} dataSource={filtered} rowKey={(member) => member.id} loading={query.isPending} emptyText="Chưa có thành viên phù hợp." pagination={{ page: visiblePage, totalPages, onPageChange: setPage }} />}
+    {adding && <WorkspaceAddMember companyId={companyId} workspaceId={workspaceId} onClose={() => setAdding(false)} />}
     {assigning && <WorkspaceMemberRoles key={assigning.id} companyId={companyId} workspaceId={workspaceId} member={assigning} onClose={() => setAssigning(null)} />}
     <ConfirmModal isOpen={Boolean(removing)} title="Gỡ thành viên khỏi không gian?" description={`${removing?.full_name ?? ''} sẽ mất quyền truy cập qua các vai trò trong không gian này. Nhân viên vẫn thuộc công ty.`} confirmLabel="Gỡ thành viên" isPending={mutation.isPending} onConfirm={() => void remove()} onClose={() => setRemoving(null)} />
   </section>;

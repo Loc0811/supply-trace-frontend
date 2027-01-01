@@ -43,7 +43,7 @@ export function ModerationList({ kind }: { kind: 'companies' | 'users' }) {
   };
   return <section className="rounded-md border border-outline-variant bg-surface-container-low p-4 sm:p-6">
     <form role="search" aria-label="Lọc danh sách quản trị" onSubmit={(event) => { event.preventDefault(); setPage(0); setKeyword(draft.trim()); }} className="mb-6 grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px_auto]">
-      <Input type="search" aria-label="Từ khóa" placeholder={kind === 'companies' ? 'Tên công ty hoặc mã số thuế' : 'Tên hoặc email người dùng'} maxLength={254} value={draft} onChange={(event) => setDraft(event.target.value)} />
+      <Input type="search" aria-label="Từ khóa" placeholder={kind === 'companies' ? 'Tên công ty hoặc mã số thuế' : 'Tên hoặc email người dùng'} maxLength={100} value={draft} onChange={(event) => setDraft(event.target.value)} />
       <Select aria-label="Trạng thái" value={status} placeholder="" options={[{ value: '', label: 'Tất cả trạng thái' }, ...['ACTIVE', 'SUSPENDED', kind === 'companies' ? 'ARCHIVED' : 'DISABLED'].map((value) => ({ value, label: statusLabels[value] }))]} onChange={(event) => { setPage(0); setStatus(event.target.value); }} />
       <Button type="submit">Tìm kiếm</Button>
     </form>

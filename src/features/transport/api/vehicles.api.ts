@@ -1,3 +1,5 @@
+import { cleanQuery, listQueryError } from '@shared/utils/listQuery';
+import type { ListQuery } from '@shared/utils/listQuery';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@core/api/client';
 import { getSessionVersion } from '@core/api/tokens';
@@ -16,7 +18,6 @@ export function useVehicles(companyId: string) {
       const items = new Map<string, VehicleView>();
       for (let page = 0; page < 20; page++) {
         const params = new URLSearchParams({ page: String(page), size: '100' });
-        params.append('sort', 'plateNumber,asc'); params.append('sort', 'id,asc');
         const { data } = await apiClient.get<PageResponse<VehicleView>>(path(companyId), { signal, params });
         data.content.forEach((item) => items.set(item.id, item));
         if (page + 1 >= data.totalPages) return [...items.values()].sort(byPlate);
@@ -50,6 +51,7 @@ export function useSaveVehicle(companyId: string) {
 }
 
 export function vehicleError(error: unknown) {
+  const listError = listQueryError(error); if (listError) return listError;
   const { status, detail } = parseApiError(error);
   if (status === 403) return 'Bạn không có quyền xem hoặc quản lý phương tiện của công ty này.';
   if (status === 404) return 'Phương tiện không còn tồn tại trong công ty.';
@@ -59,4 +61,10 @@ export function vehicleError(error: unknown) {
   if (status === 422) return 'Phương tiện không đủ điều kiện cập nhật. Vui lòng kiểm tra lại thông tin.';
   if (status === 429) return 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.';
   return 'Chưa hoàn tất thao tác với phương tiện. Vui lòng kiểm tra kết nối và thử lại.';
+}
+
+export function useVehiclePage(companyId: string, params: ListQuery) {
+  return useQuery({ queryKey: [...key(companyId), 'page', params], enabled: !!companyId, retry: false,
+    queryFn: async ({ signal }) => (await apiClient.get<PageResponse<VehicleView>>(path(companyId), { params: cleanQuery({ page: 0, size: 10, ...params }), signal })).data,
+  });
 }

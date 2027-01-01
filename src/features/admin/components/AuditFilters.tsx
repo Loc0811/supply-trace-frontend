@@ -13,8 +13,8 @@ export function AuditFilters({ companyId, onApply }: { companyId?: string; onApp
   return <form aria-label="Bộ lọc nhật ký" onSubmit={submit} noValidate className="mb-6 rounded-md border border-outline-variant bg-surface-container-low p-4 sm:p-6">
     <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {(['companyId', 'workspaceId', 'actorUserId', 'entityId'] as const).map((field) => <Input key={field} label={{ companyId: 'Mã công ty (UUID)', workspaceId: 'Mã không gian (UUID)', actorUserId: 'Người thao tác (UUID)', entityId: 'Mã bản ghi (UUID)' }[field]} {...(field === 'companyId' && companyId ? { value: companyId, readOnly: true } : register(field, { setValueAs: (value: string) => value.trim().toLowerCase(), validate: (value) => !value || uuid.test(value) || 'Vui lòng nhập UUID hợp lệ.' }))} error={errors[field]?.message} />)}
-      <Input label="Hành động" {...register('action', { setValueAs: (value: string) => value.trim() })} placeholder="VD: COMPANY_CREATED" />
-      <Input label="Loại bản ghi" {...register('entityType', { setValueAs: (value: string) => value.trim() })} placeholder="VD: COMPANY" />
+      <Input label="Hành động" maxLength={100} {...register('action', { setValueAs: (value: string) => value.trim() })} placeholder="VD: COMPANY_CREATED" />
+      <Input label="Loại bản ghi" maxLength={100} {...register('entityType', { setValueAs: (value: string) => value.trim() })} placeholder="VD: COMPANY" />
       <Input label="Từ thời điểm" type="datetime-local" {...register('from')} error={errors.from?.message} />
       <Input label="Đến thời điểm" type="datetime-local" {...register('to')} error={errors.to?.message} />
     </div>
