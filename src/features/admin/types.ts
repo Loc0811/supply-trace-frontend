@@ -11,10 +11,12 @@ export type UnitInput = Omit<SystemUnit, 'id' | 'active'> & { active?: boolean }
 export interface AuditLog {
   id: string; actorUserId: string | null; companyId: string | null; workspaceId: string | null;
   action: string; entityType: string; entityId: string | null; details: unknown; correlationId: string | null; occurredAt: string;
+  actorName?: string | null; actorEmail?: string | null; companyName?: string | null;
+  workspaceName?: string | null; entityLabel?: string | null; detailLabels?: Record<string, string>;
 }
 export interface AuditFilter {
   companyId?: string; workspaceId?: string; actorUserId?: string; action?: string;
-  entityType?: string; entityId?: string; from?: string; to?: string;
+  entityType?: string; entityId?: string; from?: string; to?: string; q?: string;
 }
 
 export const dltTopics = {

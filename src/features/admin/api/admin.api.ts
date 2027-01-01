@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@core/api/client';
+import { cleanQuery } from '@shared/utils/listQuery';
 import { getSessionVersion } from '@core/api/tokens';
 import { useAuthStore } from '@core/auth/auth.store';
 import { AUTH_ME_QUERY_KEY } from '@core/auth/useBootstrapAuth';
@@ -40,7 +41,7 @@ export function useAuditLogs(companyId: string | undefined, filter: AuditFilter,
     queryFn: async ({ signal }) => {
       const { companyId: selectedCompany, ...rest } = filter;
       return (await apiClient.get<PageResponse<AuditLog>>(companyId ? `/companies/${encodeURIComponent(companyId)}/audit-logs` : '/admin/audit-logs', {
-        params: { ...rest, ...(companyId ? {} : { companyId: selectedCompany }), page, size: 10 }, signal,
+        params: cleanQuery({ ...rest, ...(companyId ? {} : { companyId: selectedCompany }), page, size: 10 }), signal,
       })).data;
     }, enabled: Boolean(actor && (companyId ? actor.company?.companyId === companyId : actor.systemRoles.includes('SYSTEM_ADMIN'))), retry: false,
   });
