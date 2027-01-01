@@ -44,7 +44,7 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 
 | Endpoint | Kiểu trả về & tên cột chính xác |
 |---|---|
-| `GET /api/v1/auth/me` | `{ user, systemRoles, company, bundles, workspaces: [{ id, name, workspace_company_id }] }` |
+| `GET /api/v1/auth/me` | `{ user, systemRoles, company, bundles, workspaces: [{ id, name, workspace_company_id }] }`, trong đó `user.emailVerifiedAt` là ISO-8601 hoặc `null` |
 | `GET /api/v1/access/permissions` | `Array<{ code, scope, description, bundle_code?: 'SUPPLY' \| 'TRANSPORT' \| 'DISTRIBUTION' \| null }>`; `bundle_code` vắng/null là quyền không phụ thuộc gói |
 | `GET /api/v1/companies/{companyId}/bundles` | `Array<{ code, name, enabled }>` |
 | `GET /api/v1/companies/{companyId}/members` | `PageResponse<{ id, user_id, status, joined_at, left_at, email, full_name, roles: Array<{ id, name, status, is_system_default }> }>`; `roles` rỗng khi chưa gán vai trò, gồm cả vai trò `INACTIVE` đang được gán |
@@ -69,7 +69,7 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 | `POST /api/v1/auth/login` | `{ email, password }` | `200 Tokens` | `{ accessToken, refreshToken, tokenType, expiresIn }`; sai thông tin → `401` |
 | `POST /api/v1/auth/refresh` | `{ refreshToken }` | `200 Tokens` | Refresh rotation; tái sử dụng token cũ kích hoạt thu hồi cả gia đình phiên |
 | `POST /api/v1/auth/logout` | `{ allDevices: boolean }` | `204` | Ngắt cả phiên WebSocket tương ứng |
-| `GET /api/v1/auth/me` | — | `200 ActorContext` | `company` có thể `null`; khi có gồm `{ companyId, membershipId, owner }` |
+| `GET /api/v1/auth/me` | — | `200 ActorContext` | `company` có thể `null` và khi có gồm `{ companyId, membershipId, owner }`. `user` gồm `{ id, email, fullName, status, emailVerifiedAt }`. |
 | `GET /api/v1/access/permissions` | — | `200 List` | Danh mục định nghĩa quyền (`SYSTEM`/`COMPANY`/`WORKSPACE`), **không phải** tập quyền hiệu lực của user; có `bundle_code?: BundleCode \| null` để xác định gói phụ thuộc |
 | `GET /api/v1/companies/{companyId}/roles` | `?page&size` | `200 PageResponse<RoleView>` | `RoleView: { id, name, status, systemDefault, permissions }` |
 | `POST /api/v1/companies/{companyId}/roles` | `{ name }` | `201 RoleView` | Yêu cầu `COMPANY:role.manage` |
@@ -289,18 +289,97 @@ Các endpoint truy vấn trực tiếp từ SQL dưới đây trả key `snake_c
 
 ---
 
-## 6. Khoảng trống & API chờ Backend bổ sung *(khu vực cập nhật dần)*
+## 6. API Sprint 6 và các hạng mục còn chờ
 
-FE tiếp tục triển khai các phần đã có contract ở Mục 4–5; khi thợ BE bổ sung endpoint mới cho các mục dưới đây, cập nhật trực tiếp vào bảng này để FE nối vào:
+### 6.1 Xác minh email và đặt lại mật khẩu
 
-| Hạng mục | Thực trạng BE hiện tại | Cách xử lý trên FE trước khi BE bổ sung | Trạng thái |
+`UserView` gồm `{ id, email, fullName, status, emailVerifiedAt }`. `emailVerifiedAt` là ISO-8601 hoặc `null`. trường này cũng có trong `GET /api/v1/auth/me -> user`.
+
+| Method & Path | Request | Response | Quy tắc |
 |---|---|---|---|
-| **Chi tiết 1 Workspace theo ID** (`GET /api/v1/workspaces/{workspaceId}`) | `WorkspaceController` hiện chỉ có `GET /api/v1/workspaces` (list) và `PATCH /{workspaceId}` | Đọc tạm từ `GET /api/v1/workspaces` hoặc `actor.workspaces` trong `/auth/me` | Chờ BE bổ sung |
-| **Tìm công ty công khai** | `CompanyController` chưa có endpoint tìm/liệt kê công ty cho người ngoài | Form gia nhập công ty nhập trực tiếp `companyId` (UUID) | Chờ BE bổ sung |
-| **Lịch sử yêu cầu gia nhập của chính user** | `GET /companies/{id}/join-requests` chỉ dành cho `COMPANY:member.manage` | Hiển thị xác nhận ngay sau khi gửi và nút tải lại `/auth/me` | Chờ BE bổ sung |
-| **Quyền hiệu lực của user** | `/auth/me` trả `company`, `bundles`, `workspaces`, `systemRoles`; `/access/permissions` chỉ là catalog | Điều hướng theo `bundles`/`company.owner`/`systemRoles`, xử lý `403` từ BE | Chờ BE bổ sung |
-| **Liệt kê lịch sử AI Extract Job** | `ExtractionController` chỉ có `POST` và `GET /{jobId}` | Lưu tạm `jobId` gần nhất theo `companyId` (sessionStorage) để theo dõi nếu reload | Chờ BE bổ sung |
-| **Tổng hợp KPI Dashboard** | Chưa có endpoint tổng hợp doanh thu / đếm đơn | Dashboard hiển thị thông tin thật (hồ sơ công ty, bundles, workspaces, lối tắt) | Chờ BE bổ sung |
-| **Đặt lại mật khẩu & Xác minh email** (BE Sprint 6 — `S6-03`) | Chưa có controller (`account_tokens`) | Triển khai ở `FE6-01`, `FE6-02` sau khi BE6 chốt | Chờ BE Sprint 6 |
-| **Chuyển chủ sở hữu công ty** (BE Sprint 6 — `S6-02`) | Chưa có controller (`ownership_transfer_requests`) | Triển khai ở `FE6-03` sau khi BE6 chốt | Chờ BE Sprint 6 |
-| **Quản trị `SYSTEM_ADMIN`, Audit Logs & DLT Replay** (BE Sprint 6 — `S6-04`, `S6-06`) | Chưa có module `admin` (riêng `UnitController` đã có `POST`/`PATCH` cần `SYSTEM:unit.manage`) | Triển khai ở `FE6-04`, `FE6-05` sau khi BE6 chốt (đặt `/admin` ngoài `CompanyGuard`) | Chờ BE Sprint 6 |
+| `POST /api/v1/auth/verify-email/request` | — | `202`, không body | Cần đăng nhập. Đã xác minh vẫn trả 202. Token dùng một lần, TTL 24 giờ. |
+| `POST /api/v1/auth/verify-email/confirm` | `{ token }` | `204` | Công khai. Token sai/hết hạn/đã dùng hoặc tài khoản không hoạt động trả 422. |
+| `POST /api/v1/auth/password-reset/request` | `{ email }` | `202`, không body | Công khai, luôn trả 202 với email hợp lệ dù email không tồn tại. Token TTL 30 phút, chỉ tạo cho tài khoản ACTIVE. |
+| `POST /api/v1/auth/password-reset/confirm` | `{ token, newPassword }` | `204` | Công khai. Mật khẩu 12–72 ký tự và tối đa 72 byte UTF-8. Token dùng một lần, sai/hết hạn/đã dùng trả 422. Thành công thu hồi mọi phiên với PASSWORD_CHANGED và ngắt WebSocket. |
+
+Token xác minh/đặt lại không xuất hiện trong HTTP response hoặc audit. Backend lưu SHA-256 hash. Hiện chưa tích hợp nhà cung cấp gửi email. Để thử local, bật `APP_AUTH_DEV_LOG_ACCOUNT_TOKENS=true` và profile `dev` hoặc `local`. mặc định cờ này là `false`. Log dev chứa token cần bảo vệ như mật khẩu. Mỗi lần xác nhận thành công vô hiệu hóa các token còn lại cùng mục đích của tài khoản.
+
+### 6.2 Chuyển chủ sở hữu công ty
+
+| Method & Path | Request | Response | Quy tắc |
+|---|---|---|---|
+| `GET /api/v1/companies/{companyId}/ownership-transfers` | — | `200 OwnershipTransferView[]` | Thành viên ACTIVE của công ty, mới nhất trước. PENDING quá hạn hiển thị EXPIRED. |
+| `POST /api/v1/companies/{companyId}/ownership-transfers` | `{ toUserId }` | `201 OwnershipTransferView` | Chỉ chủ hiện tại. Người nhận phải là user và nhân viên ACTIVE trong cùng công ty. TTL 72 giờ. Yêu cầu còn chờ trùng trả 409, người nhận không đủ điều kiện trả 422. |
+| `POST /api/v1/companies/{companyId}/ownership-transfers/{transferId}/accept` | — | `204` | Chỉ người nhận. công ty ACTIVE, chủ cũ chưa thay đổi, người nhận còn ACTIVE. |
+| `POST /api/v1/companies/{companyId}/ownership-transfers/{transferId}/reject` | — | `204` | Chỉ người nhận. |
+| `POST /api/v1/companies/{companyId}/ownership-transfers/{transferId}/cancel` | — | `204` | Chỉ người gửi. |
+
+`OwnershipTransferView` gồm `{ id, companyId, fromUserId, fromUserName, toUserId, toUserName, status, createdAt, expiresAt, resolvedAt }`. Trạng thái là `PENDING | ACCEPTED | REJECTED | CANCELLED | EXPIRED`. thao tác vào yêu cầu đã giải quyết/quá hạn trả 409, sai người trả 403.
+
+Accept thực hiện trong một transaction, khóa công ty rồi yêu cầu, cập nhật chủ công ty, gán role Company Owner mặc định cho chủ mới và gỡ role mặc định khỏi chủ cũ. Các role khác giữ nguyên. Ghi audit/outbox COMPANY_OWNERSHIP_TRANSFERRED và làm mới quyền WebSocket. Sau khi accept, FE gọi lại `/auth/me` và tải lại quyền/danh sách thành viên.
+
+### 6.3 Quản trị công ty, người dùng và audit
+
+Mọi danh sách dưới đây trả `PageResponse<T> = { content, page, size, totalElements, totalPages }`. Dùng `page` từ 0, `size` tối đa 100. Các tham số `sort` không thay đổi thứ tự cố định của BE.
+
+| Method & Path | Query / Request | Response | Quyền |
+|---|---|---|---|
+| `GET /api/v1/admin/companies` | `?page&size&status&keyword` | `200 PageResponse<AdminCompanyView>` | `SYSTEM:company.view_all` |
+| `POST /api/v1/admin/companies/{companyId}/suspend` | — | `204` | `SYSTEM:company.suspend` |
+| `POST /api/v1/admin/companies/{companyId}/reactivate` | — | `204` | `SYSTEM:company.suspend` |
+| `GET /api/v1/admin/users` | `?page&size&status&keyword` | `200 PageResponse<AdminUserView>` | `SYSTEM:user.suspend` |
+| `POST /api/v1/admin/users/{userId}/suspend` | — | `204` | `SYSTEM:user.suspend` |
+| `POST /api/v1/admin/users/{userId}/reactivate` | — | `204` | `SYSTEM:user.suspend` |
+| `GET /api/v1/admin/audit-logs` | `?companyId&workspaceId&actorUserId&action&entityType&entityId&from&to&page&size` | `200 PageResponse<AuditView>` | `SYSTEM:audit.view_all` |
+| `GET /api/v1/companies/{companyId}/audit-logs` | `?workspaceId&actorUserId&action&entityType&entityId&from&to&page&size` | `200 PageResponse<AuditView>` | `COMPANY:audit.view` |
+
+- `AdminCompanyView` gồm `{ id, name, taxCode, ownerUserId, ownerEmail, ownerFullName, status, createdAt }`.
+- `AdminUserView` gồm `{ id, email, fullName, status, emailVerifiedAt, companyId, companyName, systemRoles, createdAt }`. Chưa có công ty thì các trường công ty là `null`. `systemRoles` là mảng mã role đang ACTIVE.
+- `AuditView` gồm `{ id, actorUserId, companyId, workspaceId, action, entityType, entityId, details, correlationId, occurredAt }`. `details` là JSON.
+- Danh sách công ty/người dùng sắp xếp `createdAt DESC, id DESC`. audit sắp xếp `occurredAt DESC, id DESC`.
+- `keyword` tìm chuỗi không phân biệt hoa thường, tối đa 254 ký tự, theo tên/mã số thuế công ty hoặc email/họ tên người dùng. `status` nhận đúng enum tương ứng.
+- Bộ lọc audit so khớp chính xác. `from`, `to` là ISO-8601 Instant và tính cả hai biên, `from > to` trả 422. API audit công ty luôn khóa cứng `companyId` theo path.
+- Cấm tự khóa tài khoản đang thao tác (422). Khóa user thu hồi mọi phiên với ADMIN_REVOKE và ngắt WebSocket. Khóa công ty ngắt WebSocket các thành viên, quyền công ty bị kiểm tra lại qua trạng thái ACTIVE.
+- Các endpoint admin hoạt động ngoài CompanyGuard trên FE. không yêu cầu admin có công ty.
+
+### 6.4 Rate limit
+
+| Nhóm | Phạm vi | Khóa | Mặc định |
+|---|---|---|---|
+| Auth | `POST /auth/login`, `/auth/register`, `/auth/refresh`, `/auth/password-reset/**` dưới `/api/v1` | IP kết nối | 60 lần / 15 phút |
+| Public trace | `/api/v1/public/trace/**` gồm QR và PDF | IP kết nối | 120 lần / phút |
+| GPS | `POST /api/v1/trips/{tripId}/gps` | userId đã xác thực | 120 request / phút |
+
+Quá giới hạn trả 429 với `application/problem+json` và header `Retry-After` tính bằng giây. FE chờ theo header, không tự gọi lại liên tục. Ngưỡng cấu hình qua `app.rate-limit.*`, `APP_RATE_LIMIT_ENABLED`, `APP_RATE_LIMIT_{AUTH|PUBLIC_TRACE|GPS}_{LIMIT|WINDOW}`. Window dùng ISO-8601 Duration như `PT1M`.
+
+Redis dùng Lua atomic. Khi Redis lỗi, BE dùng bộ đếm theo từng instance với dung lượng tối đa `APP_RATE_LIMIT_FALLBACK_CAPACITY` (mặc định 20.000 khóa). nếu đầy thì request với khóa mới được đi tiếp. Không tin trực tiếp header X-Forwarded-For do client tự gửi.
+
+### 6.5 Xem và replay DLT
+
+Cần quyền `SYSTEM:audit.view_all`. Chỉ chấp nhận ba cặp topic cố định.
+
+| DLT | Topic đích |
+|---|---|
+| `domain.events.dlt` | `domain.events` |
+| `gps.telemetry.dlt` | `gps.telemetry` |
+| `ai.extraction.dlt` | `ai.extraction` |
+
+| Method & Path | Request | Response |
+|---|---|---|
+| `GET /api/v1/admin/dlt/{topic}` | `?limit=20`, BE kẹp 1..50 | `200 DltRecordView[]` |
+| `POST /api/v1/admin/dlt/{topic}/replay` | `{ records: [{ partition, offset }] }`, 1..20 phần tử | `200 { topic, targetTopic, replayedCount, skippedCount }` |
+
+`DltRecordView` gồm `{ topic, partition, offset, key, timestamp, headers, payloadPreview }`. Timestamp là epoch milliseconds. headers là object tên header tới mảng giá trị. Preview tối đa 2.000 code point, lọc control characters và che các trường nhạy cảm trong JSON/header. Các topic khác trả 422. Topic chưa có partition trả `[]`. consumer đọc thủ công và không commit offset.
+
+Replay đọc đúng vị trí đã chọn, bỏ qua vị trí không tồn tại và phần tử trùng. Gửi lại key/value/header gốc vào topic đích, chờ Kafka xác nhận tối đa 5 giây cho mỗi bản ghi và ghi audit DLT_REPLAYED. Consumer hiện có tiếp tục chịu trách nhiệm idempotency. Nếu xác nhận Kafka thất bại/hết thời gian, BE ghi nhận số đã xác nhận và trả 503. có thể đã giao một phần hoặc Kafka hoàn tất muộn, cần kiểm tra trước khi retry.
+
+### 6.6 Các API còn chờ ngoài Sprint 6
+
+| Hạng mục | Thực trạng | Trạng thái |
+|---|---|---|
+| Chi tiết Workspace theo ID | Dùng danh sách workspace hoặc `actor.workspaces` | Chờ BE bổ sung |
+| Tìm công ty công khai | Form gia nhập vẫn nhập companyId | Chờ BE bổ sung |
+| Lịch sử yêu cầu gia nhập của chính user | Danh sách hiện tại dành cho người quản lý công ty | Chờ BE bổ sung |
+| Quyền hiệu lực của user | `/access/permissions` là danh mục quyền | Chờ BE bổ sung |
+| Lịch sử AI Extract Job | Hiện có POST và GET theo jobId | Chờ BE bổ sung |
+| Tổng hợp KPI Dashboard | Chưa có endpoint tổng hợp | Chờ BE bổ sung |
