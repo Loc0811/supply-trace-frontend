@@ -15,10 +15,11 @@ import { companyError } from '../api/company.errors';
 import type { CompanyMember, OwnershipTransferView } from '../types';
 import { CompanyStatus } from './CompanyStatus';
 import { CompanyQueryError } from './CompanyQueryError';
+import { MemberInfoDialog } from './MemberInfoDialog';
 import { MemberRoleAssignment } from './MemberRoleAssignment';
 
-function MemberActions({ name, disabled, onRoles, onStatus, active, onTransfer, transferDisabled, transferHint }: {
-  name: string; disabled: boolean; onRoles?: () => void; onStatus?: () => void; active: boolean;
+function MemberActions({ name, disabled, onView, onRoles, onStatus, active, onTransfer, transferDisabled, transferHint }: {
+  name: string; disabled: boolean; onView?: () => void; onRoles?: () => void; onStatus?: () => void; active: boolean;
   onTransfer?: () => void; transferDisabled: boolean; transferHint?: string;
 }) {
   const id = useId();
@@ -39,11 +40,12 @@ function MemberActions({ name, disabled, onRoles, onStatus, active, onTransfer, 
       className="inline-grid size-11 place-items-center rounded-md hover:bg-surface disabled:opacity-60"
       onClick={(event) => {
         const rect = event.currentTarget.getBoundingClientRect();
-        const height = [onRoles, onStatus, onTransfer].filter(Boolean).length * 44 + 16;
+        const height = [onView, onRoles, onStatus, onTransfer].filter(Boolean).length * 44 + 16;
         setPosition({ left: Math.max(8, Math.min(rect.right - 224, window.innerWidth - 232)), top: rect.bottom + height + 4 > window.innerHeight ? Math.max(8, rect.top - height - 4) : rect.bottom + 4 });
       }}><MoreHorizontal size={20} aria-hidden="true" /></button>
     <div id={id} ref={panel} popover="auto" onToggle={(event) => setOpen(event.newState === 'open')} style={position}
       className="fixed inset-auto m-0 hidden w-56 max-w-[calc(100vw-16px)] rounded-md border border-outline-variant bg-surface-container-low p-2 text-on-surface shadow-lg [&:popover-open]:block">
+      {onView && <button type="button" onClick={() => choose(onView)} className="block min-h-11 w-full rounded-md px-3 text-left text-sm hover:bg-surface">Xem thông tin</button>}
       {onRoles && <button type="button" onClick={() => choose(onRoles)} className="block min-h-11 w-full rounded-md px-3 text-left text-sm hover:bg-surface">Đổi vai trò</button>}
       {onStatus && <button type="button" onClick={() => choose(onStatus)} className="block min-h-11 w-full rounded-md px-3 text-left text-sm hover:bg-surface">{active ? 'Đình chỉ' : 'Mở lại'}</button>}
       {onTransfer && <button type="button" disabled={transferDisabled} title={transferHint} onClick={() => choose(onTransfer)} className="block min-h-11 w-full whitespace-nowrap rounded-md px-3 text-left text-sm hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60">Chuyển quyền sở hữu</button>}
@@ -61,8 +63,10 @@ export function MemberList({ companyId, ownerUserId, companyStatus, pendingTrans
   const isOwner = actor?.company?.owner && ownerUserId === userId;
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<CompanyMember | null>(null);
+  const [viewing, setViewing] = useState<CompanyMember | null>(null);
   const [assigning, setAssigning] = useState<CompanyMember | null>(null);
   const query = useCompanyMembers(companyId, page);
+  const viewingMember = viewing ? (query.data?.content.find((m) => m.id === viewing.id) ?? viewing) : null;
   const mutation = useCompanyMutation(companyId);
   const columns: TableColumn<CompanyMember>[] = [
     { key: 'name', title: 'Nhân viên', className: 'min-w-56 max-w-80', render: (member) => <div className="flex items-start gap-3 break-words"><Avatar name={member.full_name} src={member.avatar_url} size="md" className="mt-0.5" /><div className="min-w-0"><p className="font-semibold">{member.full_name}{member.user_id === userId && <span className="ml-2 text-xs font-normal text-on-surface-variant">(Bạn)</span>}</p>{pendingTransfer?.toUserId === member.user_id && <Badge variant="warning" size="sm" className="mt-1">Chờ nhận quyền</Badge>}<p className="mt-1 break-all text-xs text-on-surface-variant">{member.email}</p></div></div> },
@@ -75,8 +79,8 @@ export function MemberList({ companyId, ownerUserId, companyStatus, pendingTrans
       const canAssign = member.status === 'ACTIVE' && !member.left_at;
       const canChangeStatus = member.user_id !== ownerUserId && member.user_id !== userId && !member.left_at && ['ACTIVE', 'SUSPENDED'].includes(member.status);
       const canTransfer = isOwner && companyStatus === 'ACTIVE' && canAssign && member.user_id !== ownerUserId;
-      if (!(canManageRoles && canAssign) && !canChangeStatus && !canTransfer) return <span className="text-on-surface-variant">—</span>;
       return <MemberActions name={member.full_name} disabled={mutation.isPending} active={member.status === 'ACTIVE'}
+        onView={() => setViewing(member)}
         onTransfer={canTransfer ? () => onTransferOwnership(member) : undefined} transferDisabled={ownershipBusy || Boolean(pendingTransfer)}
         transferHint={pendingTransfer ? 'Đang có yêu cầu chuyển quyền chờ duyệt' : ownershipBusy ? 'Đang tải hoặc xử lý yêu cầu chuyển quyền' : undefined}
         onRoles={canManageRoles && canAssign ? () => setAssigning(member) : undefined}
@@ -101,6 +105,7 @@ export function MemberList({ companyId, ownerUserId, companyStatus, pendingTrans
       description={selected ? `${selected.full_name}: ${selected.status === 'ACTIVE' ? 'nhân viên sẽ mất quyền truy cập công ty cho đến khi được mở lại.' : 'khôi phục trạng thái hoạt động của nhân viên trong công ty.'}` : ''}
       confirmLabel={selected?.status === 'ACTIVE' ? 'Đình chỉ' : 'Mở lại'} variant={selected?.status === 'ACTIVE' ? 'danger' : 'primary'} isPending={mutation.isPending}
       onConfirm={confirm} onClose={() => setSelected(null)} />
+    {viewingMember && <MemberInfoDialog key={viewingMember.id} member={viewingMember} isOwner={viewingMember.user_id === ownerUserId} isSelf={viewingMember.user_id === userId} pendingTransfer={pendingTransfer} onClose={() => setViewing(null)} />}
     {assigning && <MemberRoleAssignment key={assigning.id} companyId={companyId} member={assigning} isOwner={assigning.user_id === ownerUserId} onClose={() => setAssigning(null)} />}
   </section>;
 }

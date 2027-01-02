@@ -90,17 +90,35 @@ export interface CompanyMemberRole {
   is_system_default: boolean;
 }
 
+export interface CompanyMemberWorkspaceRole {
+  id: UUID;
+  name: string;
+  status: CompanyRole['status'];
+}
+
+export interface CompanyMemberWorkspace {
+  workspace_id: UUID;
+  workspace_name: string;
+  roles: CompanyMemberWorkspaceRole[];
+}
+
 export interface CompanyMember {
   id: UUID;
   user_id: UUID;
   full_name: string;
   email: string;
+  phone?: string | null;
+  gender?: 'MALE' | 'FEMALE' | 'OTHER' | null;
   avatar_file_id?: UUID | null;
   avatar_url?: string | null;
+  user_status?: string | null;
+  email_verified_at?: string | null;
+  user_created_at?: string | null;
   status: 'ACTIVE' | 'SUSPENDED' | 'LEFT';
   joined_at: string;
   left_at: string | null;
   roles: CompanyMemberRole[];
+  workspaces?: CompanyMemberWorkspace[];
 }
 
 export interface CompanyJoinRequest {
