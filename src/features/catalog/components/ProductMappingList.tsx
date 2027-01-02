@@ -22,7 +22,7 @@ export function ProductMappingList({ workspaceName, hasSupply, canReview, ...sco
   const requestedPage = Number(params.get('page'));
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 0;
   const selectedId = params.get('mapping');
-  const query = useProductMappings(scope, page);
+  const query = useProductMappings(scope, page, { status: 'PENDING' });
   const rows = query.data?.content ?? [];
   const selected = rows.find((row) => row.id === selectedId);
   const forbidden = query.isError && parseApiError(query.error).status === 403;
@@ -76,7 +76,7 @@ export function ProductMappingList({ workspaceName, hasSupply, canReview, ...sco
       </div>
       <Table caption="Danh sách liên kết" columns={columns} dataSource={rows} rowKey={(item) => item.id}
         className="relative [&>div:first-child]:rounded-none [&>div:first-child]:border-x-0 [&>div:first-child]:border-t-0 [&_thead]:bg-surface-container [&_th]:text-[13px] [&_td]:h-[67px] [&>div:last-child]:flex-wrap"
-        loading={query.isPending} emptyText="Chưa có liên kết sản phẩm."
+        loading={query.isPending} emptyText="Chưa có đề xuất liên kết nào đang chờ duyệt."
         error={query.isError ? forbidden ? 'Bạn không có quyền xem mục này.' : 'Chưa tải được danh sách liên kết.' : undefined}
         onRetry={forbidden ? undefined : () => void query.refetch()}
         pagination={{ page, totalPages: query.data?.totalPages ?? 0, onPageChange: (next) => setParams(pageParams(next)) }} />

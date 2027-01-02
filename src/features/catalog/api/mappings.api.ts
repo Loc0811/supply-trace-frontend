@@ -59,7 +59,7 @@ export function useProposeMappings(companyId: string) {
       useUiStore.getState().toastError(
         status === 403 ? 'Bạn không có quyền đề xuất liên kết tại một trong các không gian đã chọn.'
           : status === 404 ? 'Không tìm thấy sản phẩm hoặc không gian đã chọn.'
-          : status === 409 ? 'Đã có lời mời chờ duyệt. Chưa gửi lời mời nào trong lần này, vui lòng kiểm tra lại danh sách.'
+          : status === 409 ? 'Sản phẩm này đang chờ duyệt hoặc đã liên kết với một trong các không gian đã chọn.'
           : status === 422 && detail.includes('Both products must be active') ? 'Sản phẩm cung cấp đã ngừng hoạt động.'
           : status === 422 ? 'Vui lòng kiểm tra trạng thái công ty và các không gian đã chọn.'
           : status === 429 ? 'Bạn gửi yêu cầu quá nhanh. Vui lòng thử lại sau.'
@@ -70,14 +70,42 @@ export function useProposeMappings(companyId: string) {
   });
 }
 
-export function useProductMappings(scope: MappingScope, page: number) {
+export function useProductMappings(
+  scope: MappingScope,
+  page: number,
+  filters?: { status?: string; workspaceProductId?: string },
+) {
+  const status = filters?.status;
+  const workspaceProductId = filters?.workspaceProductId;
   return useQuery({
-    queryKey: [...mappingKey(scope), page],
+    queryKey: [...mappingKey(scope), page, status ?? '', workspaceProductId ?? ''],
     queryFn: async ({ signal }) => {
+      const params: Record<string, string | number> = { page, size: 10 };
+      if (status) params.status = status;
+      if (workspaceProductId) params.workspaceProductId = workspaceProductId;
       const { data } = await apiClient.get<PageResponse<ProductMapping>>(path(scope.workspaceId), {
-        params: { page, size: 10 }, signal,
+        params, signal,
       });
       return data;
+    },
+  });
+}
+
+export function useApprovedMappings(scope: MappingScope, enabled: boolean) {
+  return useQuery({
+    queryKey: [...mappingKey(scope), 'approved-all'],
+    enabled,
+    staleTime: 0,
+    queryFn: async ({ signal }) => {
+      const items: ProductMapping[] = [];
+      for (let page = 0; page < 20; page++) {
+        const { data } = await apiClient.get<PageResponse<ProductMapping>>(path(scope.workspaceId), {
+          params: { page, size: 100, status: 'APPROVED' }, signal,
+        });
+        items.push(...data.content);
+        if (page + 1 >= data.totalPages) return items;
+      }
+      return items;
     },
   });
 }
@@ -100,6 +128,9 @@ type Change =
 function conflictMessage(change: Change, detail: string) {
   if (detail.includes('Only pending') || detail.includes('Only approved') || detail.includes('Concurrent data change')) {
     return 'Trạng thái liên kết đã thay đổi. Vui lòng kiểm tra lại danh sách.';
+  }
+  if (detail.includes('already has an approved product linked')) {
+    return 'Công ty này đã có một sản phẩm khác liên kết với sản phẩm không gian đã chọn.';
   }
   if (detail.includes('Mapping is already pending or approved')) return 'Cặp sản phẩm này đang chờ duyệt hoặc đã được liên kết.';
   if (change.decision === 'approve' && change.newWorkspaceProduct) {

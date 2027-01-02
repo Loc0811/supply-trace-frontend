@@ -17,7 +17,7 @@ export function SupplierMappingProposalDialog({ product, onClose }: Props) {
   const send = useProposeMappings(product.companyId);
   const [selected, setSelected] = useState<string[]>([]);
   const workspaces = query.data ?? [];
-  const available = workspaces.filter((item) => item.canRequest && !item.hasPendingProposal).map((item) => item.workspaceId);
+  const available = workspaces.filter((item) => item.canRequest && !item.hasPendingProposal && item.approvedCount === 0).map((item) => item.workspaceId);
   const workspaceIds = available.filter((id) => selected.includes(id));
   const full = workspaceIds.length >= maxProposalWorkspaces;
   const allSelected = full || (available.length > 0 && workspaceIds.length === available.length);
@@ -77,7 +77,7 @@ export function SupplierMappingProposalDialog({ product, onClose }: Props) {
           <div className="max-h-[45dvh] divide-y divide-outline-variant overflow-y-auto">
             {workspaces.map((item) => {
               const checked = workspaceIds.includes(item.workspaceId);
-              const locked = disabled || !item.canRequest || item.hasPendingProposal || (full && !checked);
+              const locked = disabled || !item.canRequest || item.hasPendingProposal || item.approvedCount > 0 || (full && !checked);
               return <label key={item.workspaceId} className={`flex items-center gap-3 py-4 pr-2 ${locked ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-surface'}`}>
                 <input type="checkbox" checked={checked} disabled={locked} className="size-5 shrink-0 accent-primary"
                   onChange={() => select(checked ? workspaceIds.filter((id) => id !== item.workspaceId) : [...workspaceIds, item.workspaceId])} />
@@ -88,7 +88,7 @@ export function SupplierMappingProposalDialog({ product, onClose }: Props) {
                   </span>
                   {item.hasPendingProposal && <Badge variant="warning">Đang chờ duyệt</Badge>}
                   {!item.canRequest && <Badge>Chưa có quyền đề xuất</Badge>}
-                  {item.approvedCount > 0 && <Badge variant="success">Đã liên kết ({item.approvedCount})</Badge>}
+                  {item.approvedCount > 0 && <Badge variant="success">Đã liên kết</Badge>}
                 </span>
               </label>;
             })}

@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { parseApiError } from '@core/api/problem';
 import { Button, FormField, Select } from '@shared/components';
 import { controlClassName } from '@shared/components/formStyles';
-import { useChangeMapping, useMappingTargets } from '../api/mappings.api';
+import { useApprovedMappings, useChangeMapping, useMappingTargets } from '../api/mappings.api';
 import type { ApproveRequest, MappingDecision, MappingScope, ProductMapping } from '../types';
 import { ProductFields, specificationTooLarge, type ProductValues } from './ProductDialog';
 import { workspacePayload, WorkspaceSpecifications } from './WorkspaceProductForm';
@@ -32,11 +32,23 @@ export function ProductMappingReview({ mapping, workspaceName, canReview, onBack
   const approved = canReview && mapping.status === 'APPROVED';
   const inactive = mapping.supplierProductStatus === 'INACTIVE';
   const { products, units, options } = useMappingTargets(scope, pending);
+  const approvedMappings = useApprovedMappings(scope, pending);
+  const linkedByTarget = new Map(
+    (approvedMappings.data ?? [])
+      .filter((m) => m.supplierCompanyId === mapping.supplierCompanyId && m.workspaceProductId)
+      .map((m) => [m.workspaceProductId!, m]),
+  );
+  const selectableOptions = options.map((option) => {
+    const existing = linkedByTarget.get(option.value);
+    return existing
+      ? { ...option, label: `${option.label} • Đã liên kết (${existing.supplierProductCode})`, disabled: true }
+      : { ...option, disabled: false };
+  });
   const [create, setCreate] = useState(false);
   const [selection, setSelection] = useState(mapping.workspaceProductId ?? '');
   const [targetError, setTargetError] = useState('');
   const targetRef = useRef<HTMLSelectElement>(null);
-  const targetId = options.some((option) => option.value === selection) ? selection : '';
+  const targetId = selectableOptions.some((option) => option.value === selection && !option.disabled) ? selection : '';
   const unitOptions = (units.data ?? []).filter((unit) => unit.active)
     .map((unit) => ({ value: unit.id, label: `${unit.name} (${unit.code})` }));
   const product = useForm<ProductValues>({
@@ -134,12 +146,12 @@ export function ProductMappingReview({ mapping, workspaceName, canReview, onBack
             {units.isSuccess && !unitOptions.length && <p role="status">Chưa có đơn vị tính đang hoạt động.</p>}
             <WorkspaceSpecifications form={product} />
           </> : <>
-            <Select label="Sản phẩm trong không gian" required options={options} ref={targetRef}
+            <Select label="Sản phẩm trong không gian" required options={selectableOptions} ref={targetRef}
               value={targetId} onChange={(event) => { setSelection(event.target.value); setTargetError(''); }}
               placeholder={products.isPending ? 'Đang tải sản phẩm...' : 'Chọn sản phẩm trong không gian'}
               error={targetError || undefined}
               hint={products.isSuccess && !options.length ? 'Chưa có sản phẩm đang hoạt động. Bạn có thể tạo sản phẩm mới.'
-                : products.isSuccess && selection && !targetId ? 'Sản phẩm được đề xuất không còn hoạt động. Vui lòng chọn sản phẩm khác.' : undefined} />
+                : products.isSuccess && selection && !targetId ? 'Sản phẩm này đã ngừng hoạt động hoặc đã liên kết với sản phẩm khác của công ty. Vui lòng chọn sản phẩm khác.' : undefined} />
             {products.isError && <Button variant="secondary" onClick={() => void products.refetch()}>Tải lại sản phẩm trong không gian</Button>}
           </>}
         </fieldset> : mapping.workspaceProductId ? <>

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type MouseEvent } from 'react';
+import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Button } from './Button';
 
@@ -10,13 +10,14 @@ export interface ConfirmModalProps {
   cancelLabel?: string;
   variant?: 'danger' | 'primary';
   isPending?: boolean;
+  children?: ReactNode;
   onConfirm: () => void;
   onClose: () => void;
 }
 
 export function ConfirmModal({
   isOpen, title, description, confirmLabel = 'Xác nhận', cancelLabel = 'Hủy',
-  variant = 'danger', isPending = false, onConfirm, onClose,
+  variant = 'danger', isPending = false, children, onConfirm, onClose,
 }: ConfirmModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -41,7 +42,7 @@ export function ConfirmModal({
       aria-busy={isPending} onClick={handleBackdropClick}
       onKeyDown={(event) => {
         if (event.key !== 'Tab') return;
-        const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+        const buttons = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), textarea:not(:disabled), input:not(:disabled)');
         const first = buttons[0];
         const last = buttons[buttons.length - 1];
         if (!first) {
@@ -66,6 +67,7 @@ export function ConfirmModal({
           <p id={`${id}-description`} className="mt-1 text-sm wrap-anywhere text-on-surface-variant">{description}</p>
         </div>
       </div>
+      {children && <div className="mt-4">{children}</div>}
       <div className="mt-5 flex flex-wrap gap-2.5 pt-1">
         <Button onClick={onClose} disabled={isPending} variant="secondary" className="flex-1" autoFocus>
           {cancelLabel}

@@ -1,13 +1,16 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { Link2 } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
-import { Button } from '@shared/components';
+import { Button, IconButton } from '@shared/components';
 import { useUnits } from '../api/locations.api';
 import { workspaceProducts } from '../api/products.api';
 import { ProductCatalog } from '../components/ProductCatalog';
 import { WorkspaceProductForm } from '../components/WorkspaceProductForm';
 import { ProductMappingList } from '../components/ProductMappingList';
+import { WorkspaceProductMappingsDialog } from '../components/WorkspaceProductMappingsDialog';
+import type { WorkspaceProduct } from '../types';
 
 function useWorkspaceCatalogAccess() {
   const { workspaceId } = useParams();
@@ -33,7 +36,8 @@ export function ProductMappingsPage() {
 }
 
 export function WorkspaceProductsPage() {
-  const { companyId, workspace, canManageProduct } = useWorkspaceCatalogAccess();
+  const { companyId, workspace, canManageProduct, canReviewMapping } = useWorkspaceCatalogAccess();
+  const [linkedProduct, setLinkedProduct] = useState<WorkspaceProduct | null>(null);
   const units = useUnits();
   useEffect(() => {
     if (units.error) useUiStore.getState().toastError('Không tải được danh sách đơn vị tính.');
@@ -47,9 +51,22 @@ export function WorkspaceProductsPage() {
     <ProductCatalog key={`${companyId}:${workspace.id}`} title="Sản phẩm không gian"
       subtitle={`${workspace.name} / Danh mục dùng cho đặt và nhận hàng.`}
       resource={resource} canManage={canManageProduct && !!units.data}
+      renderRowActions={(item) => (
+        <IconButton label="Xem sản phẩm đã liên kết" variant="neutral" type="button" onClick={() => setLinkedProduct(item)}>
+          <Link2 aria-hidden="true" />
+        </IconButton>
+      )}
       extraColumn={{ key: 'unitId', title: 'Đơn vị', className: 'w-[15%] min-w-24',
         render: (item) => codes.get(item.unitId) ?? (units.isPending ? 'Đang tải…' : '—') }}>
       {(dialog) => <WorkspaceProductForm {...dialog} resource={resource} scopeName={workspace.name} units={units.data ?? []} />}
     </ProductCatalog>
+    {linkedProduct && (
+      <WorkspaceProductMappingsDialog
+        scope={{ companyId, workspaceId: workspace.id }}
+        product={linkedProduct}
+        canReview={canReviewMapping}
+        onClose={() => setLinkedProduct(null)}
+      />
+    )}
   </>;
 }
