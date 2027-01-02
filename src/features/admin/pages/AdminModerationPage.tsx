@@ -1,12 +1,13 @@
-import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { Plus } from 'lucide-react';
 import { Badge } from '@shared/components/Badge';
 import { Button } from '@shared/components/Button';
+import { IconButton } from '@shared/components/IconButton';
 import { Input } from '@shared/components/Input';
 import { PageHeader } from '@shared/components/PageHeader';
 import { Table } from '@shared/components/Table';
 import { normalizeSearchText } from '@shared/utils/search';
+import { Pencil, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAdminUnits } from '../api/admin.api';
 import { AdminQueryError } from '../components/AdminQueryError';
 import { ModerationList } from '../components/ModerationList';
@@ -29,7 +30,7 @@ function UnitsPanel() {
           { key: 'name', title: 'Tên đơn vị', render: (unit) => unit.name },
           { key: 'fraction', title: 'Số lẻ', render: (unit) => unit.allowsFraction ? 'Cho phép' : 'Không' },
           { key: 'active', title: 'Trạng thái', render: (unit) => <Badge variant={unit.active ? 'success' : 'neutral'}>{unit.active ? 'Hoạt động' : 'Ngừng hoạt động'}</Badge> },
-          { key: 'actions', title: 'Thao tác', render: (unit) => <Button variant="secondary" onClick={() => { setSelected(unit); setRevision((value) => value + 1); }}>Chỉnh sửa</Button> },
+          { key: 'actions', title: 'Thao tác', render: (unit) => <IconButton label={"Chỉnh sửa"} variant={'neutral'} onClick={() => { setSelected(unit); setRevision((value) => value + 1); }}><Pencil aria-hidden="true" /></IconButton> },
         ]} />}
       </section>
       <UnitEditor key={revision} unit={selected} onSaved={(unit) => { setSelected(unit); setRevision((value) => value + 1); }} />

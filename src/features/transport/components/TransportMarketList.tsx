@@ -1,14 +1,16 @@
+import { parseApiError } from '@core/api/problem';
+import { Input, Pagination, Table, type TableColumn } from '@shared/components';
+import { IconButton } from '@shared/components/IconButton';
 import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
 import { useServerPagination } from '@shared/hooks/useServerPagination';
-import { useState } from 'react';
-import { parseApiError } from '@core/api/problem';
-import { Button, Input, Pagination, Table, type TableColumn } from '@shared/components';
 import { formatDateTime, formatQuantity } from '@shared/utils/format';
+import { HandCoins } from 'lucide-react';
+import { useState } from 'react';
 import { useTransportMarket } from '../api/market.api';
 import { useTripError } from '../api/trips.api';
 import type { TransportMarketTrip } from '../types';
-import { TransportBidForm } from './TransportBidForm';
 import { formatMarketDistance } from './MarketRoutePreview';
+import { TransportBidForm } from './TransportBidForm';
 
 export function TransportMarketList({ companyId }: { companyId: string }) {
   const [search, setSearch] = useState(''), [selected, setSelected] = useState<TransportMarketTrip | null>(null);
@@ -25,7 +27,7 @@ export function TransportMarketList({ companyId }: { companyId: string }) {
     { key: 'weight', title: 'Tổng tải', render: (t) => formatQuantity(t.transportWeightKg, 'kg') },
     { key: 'distance', title: 'Quãng đường ước tính', className: 'whitespace-nowrap', render: (t) => formatMarketDistance(t.estimatedDistanceKm) },
     { key: 'deadline', title: 'Hạn báo giá', render: (t) => formatDateTime(t.bidDeadline) },
-    { key: 'actions', title: 'Thao tác', render: (t) => <Button variant="secondary" disabled={Date.parse(t.bidDeadline) <= Date.now()} onClick={() => setSelected(t)}>Xem & Chào giá</Button> },
+    { key: 'actions', title: 'Thao tác', render: (t) => <IconButton label={"Xem & Chào giá"} variant={'neutral'} disabled={Date.parse(t.bidDeadline) <= Date.now()} onClick={() => setSelected(t)}><HandCoins aria-hidden="true" /></IconButton> },
   ];
   return <section className="mb-6 overflow-hidden rounded-md border border-outline-variant bg-white">
     <header className="space-y-4 p-5"><h2 className="text-lg font-semibold">Chuyến mở thầu</h2><Input label="Tìm nơi lấy, nơi giao hoặc mã chuyến" type="search" maxLength={100} value={search} onChange={(e) => { setSearch(e.target.value); }} />

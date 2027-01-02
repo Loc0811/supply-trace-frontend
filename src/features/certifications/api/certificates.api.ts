@@ -1,12 +1,12 @@
-import { cleanQuery } from '@shared/utils/listQuery';
-import { useEffect } from 'react';
-import type { ListQuery } from '@shared/utils/listQuery';
-import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@core/api/client';
 import { parseApiError } from '@core/api/problem';
 import { getSessionVersion } from '@core/api/tokens';
 import { getCompanyFileDownloadUrl } from '@core/api/upload';
 import type { PageResponse } from '@shared/types/common';
+import type { ListQuery } from '@shared/utils/listQuery';
+import { cleanQuery } from '@shared/utils/listQuery';
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import type { CertificateInput, CertificateView } from '../types';
 
 const path = (companyId: string) => `/companies/${companyId}/certificates`;
@@ -79,8 +79,8 @@ export function useCertificateAction(companyId: string, certificateId: string) {
   });
 }
 
-export async function certificateFileUrl(companyId: string, fileId: string) {
-  const { downloadUrl } = await getCompanyFileDownloadUrl(companyId, fileId);
+export async function certificateFileUrl(companyId: string, fileId: string, disposition: 'inline' | 'attachment' = 'inline') {
+  const { downloadUrl } = await getCompanyFileDownloadUrl(companyId, fileId, disposition);
   const url = new URL(downloadUrl);
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Đường dẫn tệp không hợp lệ.');
   return url.href;
@@ -93,7 +93,7 @@ export function useCertificatePdf(companyId: string, fileId: string) {
     retry: false,
     queryFn: async ({ signal }) => {
       const url = await certificateFileUrl(companyId, fileId);
-      // Storage serves attachments. Fetch without credentials for an inline preview.
+      // Fetch without credentials to build a local PDF preview.
       const response = await fetch(url, { credentials: 'omit', signal }).catch((error) => {
         if (signal.aborted) throw error;
         return null; // Cross-origin reads may be blocked even when direct download works.

@@ -1,19 +1,20 @@
-import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
-import { useServerPagination } from '@shared/hooks/useServerPagination';
-import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { getSessionVersion } from '@core/api/tokens';
 import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
 import { Badge } from '@shared/components/Badge';
+import { ConfirmModal } from '@shared/components/ConfirmModal';
+import { IconButton } from '@shared/components/IconButton';
 import { Input } from '@shared/components/Input';
 import { Select } from '@shared/components/Select';
-import { ConfirmModal } from '@shared/components/ConfirmModal';
 import { Table, type TableColumn } from '@shared/components/Table';
+import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
+import { useServerPagination } from '@shared/hooks/useServerPagination';
 import { formatDate } from '@shared/utils/format';
-import { useWorkspaceCompanyPage, useWorkspaceRequestPage } from '../api/workspace.queries';
+import { Ban, Check, RotateCcw, ShieldCheck, UserMinus, X } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useWorkspacePartnerMutation, type WorkspacePartnerAction } from '../api/useWorkspacePartnerMutation';
 import { workspaceError } from '../api/workspace.errors';
+import { useWorkspaceCompanyPage, useWorkspaceRequestPage } from '../api/workspace.queries';
 import type { Workspace, WorkspaceIncomingRequest, WorkspacePartner, WorkspacePartnerStatusAction } from '../types';
 import { WorkspaceQueryError } from './WorkspaceQueryError';
 
@@ -67,15 +68,15 @@ export function WorkspacePartnerList({ workspace, companyId }: { workspace: Work
     { key: 'name', title: 'Công ty', className: 'min-w-56', render: ({ record, kind }) => <div><p className="break-words font-semibold">{record.name}</p>{kind === 'request' && record.message && <p className="mt-1 line-clamp-2 max-w-sm break-words text-xs text-on-surface-variant">{record.message}</p>}</div> },
     { key: 'joined', title: 'Ngày tham gia', className: 'whitespace-nowrap', render: (row) => row.kind === 'partner' ? formatDate(row.record.joined_at) : '—' },
     { key: 'status', title: 'Trạng thái', className: 'whitespace-nowrap', render: ({ record }) => <Badge variant={record.status === 'ACTIVE' ? 'success' : record.status === 'PENDING' ? 'warning' : 'neutral'}>{statusLabels[record.status as keyof typeof statusLabels] ?? 'Chưa xác định'}</Badge> },
-    { key: 'actions', title: 'Thao tác', className: 'min-w-72', render: (row) => <div className="flex flex-wrap items-center gap-x-4">
-      {row.kind === 'request' ? row.record.status === 'PENDING' ? <><button type="button" disabled={mutation.isPending} onClick={() => review(row.record, true)} className="min-h-11 text-xs font-bold text-link hover:underline disabled:opacity-60">Duyệt yêu cầu</button><button type="button" disabled={mutation.isPending} onClick={() => review(row.record, false)} className="min-h-11 text-xs font-semibold text-error hover:underline disabled:opacity-60">Từ chối</button></>
-        : <span>—</span> : row.record.company_id === workspace.ownerCompanyId ? <span className="text-xs text-on-surface-variant">Chủ không gian</span> : <>{row.record.status === 'ACTIVE' && <><Link to={permissionsPath} className="inline-flex min-h-11 items-center text-xs font-bold text-link hover:underline">Phân quyền</Link><button type="button" disabled={mutation.isPending} onClick={() => changeStatus(row.record, 'suspend')} className="min-h-11 text-xs font-semibold hover:underline disabled:opacity-60">Tạm đình chỉ</button></>}
-          {row.record.status === 'SUSPENDED' && <button type="button" disabled={mutation.isPending} onClick={() => changeStatus(row.record, 'reactivate')} className="min-h-11 text-xs font-bold text-link hover:underline disabled:opacity-60">Kích hoạt lại</button>}
-          {row.record.status !== 'LEFT' && <button type="button" disabled={mutation.isPending} onClick={() => changeStatus(row.record, 'remove')} className="min-h-11 text-xs font-semibold text-error hover:underline disabled:opacity-60">Gỡ đối tác</button>}</>}
+    { key: 'actions', title: 'Thao tác', className: "", render: (row) => <div className="flex flex-wrap items-center gap-1.5">
+      {row.kind === 'request' ? row.record.status === 'PENDING' ? <><IconButton label={"Duyệt yêu cầu"} variant={'neutral'} type="button" disabled={mutation.isPending} onClick={() => review(row.record, true)}><Check aria-hidden="true" /></IconButton><IconButton label={"Từ chối"} variant={'danger'} type="button" disabled={mutation.isPending} onClick={() => review(row.record, false)}><X aria-hidden="true" /></IconButton></>
+        : <span>—</span> : row.record.company_id === workspace.ownerCompanyId ? <span className="text-xs text-on-surface-variant">Chủ không gian</span> : <>{row.record.status === 'ACTIVE' && <><IconButton label={"Phân quyền"} variant={'neutral'} to={permissionsPath}><ShieldCheck aria-hidden="true" /></IconButton><IconButton label={"Tạm đình chỉ"} variant={'danger'} type="button" disabled={mutation.isPending} onClick={() => changeStatus(row.record, 'suspend')}><Ban aria-hidden="true" /></IconButton></>}
+          {row.record.status === 'SUSPENDED' && <IconButton label={"Kích hoạt lại"} variant={'neutral'} type="button" disabled={mutation.isPending} onClick={() => changeStatus(row.record, 'reactivate')}><RotateCcw aria-hidden="true" /></IconButton>}
+          {row.record.status !== 'LEFT' && <IconButton label={"Gỡ đối tác"} variant={'danger'} type="button" disabled={mutation.isPending} onClick={() => changeStatus(row.record, 'remove')}><UserMinus aria-hidden="true" /></IconButton>}</>}
     </div> },
   ];
   return <section className="rounded-md border border-outline-variant bg-surface-container-low p-4 sm:p-6" aria-labelledby="workspace-partners-heading">
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 id="workspace-partners-heading" className="text-lg font-bold">Công ty trong workspace</h2><Link to={permissionsPath} className="inline-flex min-h-11 items-center rounded-md border border-outline-strong px-4 text-sm font-bold hover:bg-surface">Giới hạn quyền đối tác</Link></div>
+    <h2 id="workspace-partners-heading" className="mb-5 text-lg font-bold">Công ty trong workspace</h2>
     <div className="mb-5 flex flex-wrap gap-3">{(['partners', 'requests'] as const).map((value) => <button key={value} type="button" aria-pressed={tab === value} onClick={() => setTab(value)} className="min-h-11 rounded-md px-4 text-sm font-semibold aria-pressed:bg-primary-container aria-pressed:text-link">{value === 'partners' ? 'Đối tác' : 'Yêu cầu gia nhập'}</button>)}</div>
     <div className="mb-5 flex flex-wrap items-center gap-4"><div className="min-w-0 grow basis-64"><Input aria-label="Tìm công ty đối tác" type="search" maxLength={100} disabled={tab === 'requests'} placeholder="Tìm theo tên công ty" value={search} onChange={(event) => { setSearch(event.target.value); }} className="min-h-11! py-2.5! text-sm!" /></div>
       <Select aria-label="Trạng thái đối tác" disabled={tab === 'requests'} value={status} placeholder="" onChange={(event) => { setStatus(event.target.value); setPage(0); }} options={[{ value: 'all', label: 'Trạng thái: Tất cả' }, ...Object.entries(statusLabels).filter(([value]) => ['ACTIVE', 'SUSPENDED', 'LEFT'].includes(value)).map(([value, label]) => ({ value, label }))]} className="min-h-11! py-2.5! text-sm!" />

@@ -1,7 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@core/api/client';
 import { getSessionVersion } from '@core/api/tokens';
 import type { PageResponse } from '@shared/types/common';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ActivityType, ActivityTypeVersion } from '../types';
 
 const path = (companyId: string) => `/companies/${companyId}/activity-types`;
@@ -39,6 +39,17 @@ export function useActivityVersion(companyId: string, typeId: string, page = 0) 
       );
       return data;
     },
+  });
+}
+
+export function useActivityVersions(companyId: string, typeId: string, page: number) {
+  return useQuery({
+    queryKey: [...versionsKey(companyId, typeId), 'history', page],
+    enabled: !!typeId,
+    retry: false,
+    queryFn: async ({ signal }) => (await apiClient.get<PageResponse<ActivityTypeVersion>>(
+      `${path(companyId)}/${typeId}/versions`, { params: { page, size: 10 }, signal },
+    )).data,
   });
 }
 

@@ -1,14 +1,14 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Plus, Power } from 'lucide-react';
 import { parseApiError } from '@core/api/problem';
 import { getSessionVersion } from '@core/api/tokens';
 import { useUiStore } from '@core/ui/ui.store';
 import { useCompanyQuery } from '@features/company';
-import { Button, ConfirmModal, Input, LoadingSpinner } from '@shared/components';
+import { Button, ConfirmModal, IconButton, Input, LoadingSpinner } from '@shared/components';
 import { normalizeSearchText } from '@shared/utils/search';
+import { History, Plus, Power } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useActivityTypes, useActivityVersion, useCreateActivityVersion, useSaveActivityType } from '../api/activityTypes.api';
 import type { ActivityField } from '../types';
-import { ActivitySchemaEditor } from './ActivitySchemaEditor';
+import { ActivitySchemaEditor, ActivityVersionHistory } from './ActivitySchemaEditor';
 
 export function ActivityTypeList({ companyId }: { companyId: string }) {
   const companyName = useCompanyQuery(companyId).data?.name ?? 'Công ty của bạn';
@@ -20,6 +20,7 @@ export function ActivityTypeList({ companyId }: { companyId: string }) {
   const [draft, setDraft] = useState<ActivityField[]>();
   const [errors, setErrors] = useState<{ code?: string; name?: string }>({});
   const [switchTo, setSwitchTo] = useState<string>();
+  const [history, setHistory] = useState(false);
   const [confirmStatus, setConfirmStatus] = useState(false);
 
   const items = types.data ?? [];
@@ -163,8 +164,9 @@ export function ActivityTypeList({ companyId }: { companyId: string }) {
                   <span className="rounded-md bg-primary-container px-3 py-1 text-[13px] font-semibold text-link">
                     {!active ? 'Ngừng sử dụng' : latest ? `Phiên bản ${String(latest.versionNumber).padStart(2, '0')}` : versions.isSuccess ? 'Chưa có phiên bản' : '…'}
                   </span>
-                  <button type="button" className="rounded-md p-2 text-link hover:bg-surface disabled:opacity-50" title={statusAction}
-                    aria-label={statusAction} disabled={busy || dirty} onClick={() => setConfirmStatus(true)}><Power size={18} /></button>
+                  <IconButton label="Xem lịch sử phiên bản" disabled={!latest || busy} onClick={() => setHistory(true)}><History aria-hidden="true" /></IconButton>
+                  <IconButton label={statusAction} variant={active ? 'danger' : 'primary'} disabled={busy || dirty}
+                    onClick={() => setConfirmStatus(true)}><Power aria-hidden="true" /></IconButton>
                 </>}
               </div>
               <div className="mt-6 grid gap-4 px-4 sm:px-6 sm:grid-cols-[1fr_2fr]">
@@ -181,12 +183,14 @@ export function ActivityTypeList({ companyId }: { companyId: string }) {
             </form>
             {selected && (versions.isPending ? <LoadingSpinner /> : versions.isError && !versions.data ? <div className="p-6 text-sm text-on-surface-variant">
               {forbidden ? 'Bạn không có quyền xem mục này.' : <Button variant="secondary" onClick={() => void versions.refetch()}>Thử lại</Button>}
-            </div> : <ActivitySchemaEditor key={selected.id} companyId={companyId} activity={selected}
-              fields={draft ?? latest?.fieldSchema.fields ?? []} onChange={setDraft} hasVersion={!!latest}
+            </div> : <ActivitySchemaEditor key={selected.id} activity={selected}
+              fields={draft ?? latest?.fieldSchema.fields ?? []} onChange={setDraft}
               saveVersion={publish} renamed={renamed} busy={busy} />)}
           </>}
       </section>
     </div>}
+    {history && selected && latest && <ActivityVersionHistory key={selected.id} companyId={companyId} typeId={selected.id}
+      latestVersionNumber={latest.versionNumber} close={() => setHistory(false)} />}
     <ConfirmModal isOpen={!!switchTo} title="Bỏ thay đổi chưa lưu?" description="Các thay đổi trong biểu mẫu này sẽ bị mất."
       confirmLabel="Bỏ thay đổi" onClose={() => setSwitchTo(undefined)} onConfirm={() => switchTo && select(switchTo)} />
     <ConfirmModal isOpen={confirmStatus} title={`${statusAction} mẫu hoạt động?`} description={active

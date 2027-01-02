@@ -1,13 +1,16 @@
-import { readPage } from '@shared/utils/listQuery';
-import { useEffect, useId, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { useAuthStore } from '@core/auth/auth.store';
 import { parseApiError } from '@core/api/problem';
+import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
 import { useUnits } from '@features/catalog';
 import { useSupplyCandidates } from '@features/procurement';
 import { Button, Input, LoadingSpinner, Pagination, Select, Table, type TableColumn } from '@shared/components';
+import { IconButton } from '@shared/components/IconButton';
+import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
 import { formatDateTime, formatQuantity } from '@shared/utils/format';
+import { readPage } from '@shared/utils/listQuery';
+import { Eye, Search } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { batchError, useBatchOrder, useWorkspaceBatch, useWorkspaceBatches } from '../api/batches.api';
 import { BatchStatus } from '../components/BatchStatus';
 import { batchStatuses, type BatchView } from '../types';
@@ -26,7 +29,17 @@ function WorkspaceBatchList({ companyId, workspaceId }: { companyId: string; wor
   const page = readPage(params.get('page'));
   const query = useWorkspaceBatches(companyId, workspaceId, { q, status: status || undefined, page });
   const [draft, setDraft] = useState(q);
-  useEffect(() => { setDraft(q); }, [q]);
+  const debounced = useDebouncedValue(draft.trim(), 350);
+  const observedQuery = useRef(q);
+  useEffect(() => {
+    if (observedQuery.current !== q) { observedQuery.current = q; setDraft(q); return; }
+    if (debounced !== draft.trim() || debounced === q) return;
+    const next = new URLSearchParams(params);
+    if (debounced) next.set('q', debounced); else next.delete('q');
+    next.delete('page');
+    observedQuery.current = debounced;
+    setParams(next, { replace: true });
+  }, [debounced, draft, q, params, setParams]);
   const error = query.error || mappings.error || units.error;
   useEffect(() => { if (error) useUiStore.getState().toastError(batchError(error)); }, [error]);
   const product = (b: BatchView) => mappings.data?.find((m) => m.supplierCompanyId === b.supplierCompanyId && m.supplierProductId === b.supplierProductId);
@@ -46,17 +59,14 @@ function WorkspaceBatchList({ companyId, workspaceId }: { companyId: string; wor
     { key: 'supplier', title: 'Nhà cung cấp', render: (b) => <span className="wrap-anywhere">{product(b)?.supplierCompanyName ?? b.supplierCompanyId}</span> },
     { key: 'quantity', title: 'Số lượng chuẩn bị', render: (b) => formatQuantity(b.preparedQuantity, unit(b.unitId)) },
     { key: 'status', title: 'Trạng thái', render: (b) => <BatchStatus status={b.status} /> },
-    { key: 'action', title: 'Thao tác', render: (b) => <Button variant="secondary" onClick={() => update('batch', b.id, false)}>Chi tiết</Button> },
+    { key: 'action', title: 'Thao tác', render: (b) => <IconButton label={"Xem chi tiết"} variant={'neutral'} onClick={() => update('batch', b.id, false)}><Eye aria-hidden="true" /></IconButton> },
   ];
   return <>
     <header className="mb-8"><h1 className="text-3xl font-bold">Lô hàng không gian</h1>
       <p className="mt-3 text-[15px] text-on-surface-variant">Theo dõi lô của các nhà cung cấp trong không gian làm việc.</p></header>
     <section className="overflow-hidden rounded-md border border-outline-variant bg-white">
       <div className="grid items-end gap-4 p-4 sm:p-6 md:grid-cols-2">
-        <form className="flex min-w-0 items-end gap-2" onSubmit={(e) => { e.preventDefault(); update('q', draft.trim()); }}>
-          <Input label="Tìm lô" type="search" maxLength={100} value={draft} placeholder="Tìm mã lô, sản phẩm, nhà cung cấp" onChange={(e) => setDraft(e.target.value)} />
-          <Button type="submit" className="min-h-[49px] shrink-0">Tìm</Button>
-        </form>
+        <div className="relative min-w-0"><Input label="Tìm lô" type="search" maxLength={100} value={draft} placeholder="Tìm mã lô, sản phẩm, nhà cung cấp" onChange={(e) => setDraft(e.target.value)} className="ps-11" /><Search size={18} aria-hidden="true" className="pointer-events-none absolute bottom-4 left-3.5 text-on-surface-variant" /></div>
         <Select label="Trạng thái" placeholder="" value={status} onChange={(e) => update('status', e.target.value)}
           options={[{ value: '', label: 'Tất cả trạng thái' }, ...Object.entries(batchStatuses).map(([value, label]) => ({ value, label }))]} />
       </div>

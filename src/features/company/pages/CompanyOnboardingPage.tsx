@@ -1,23 +1,25 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Plus, Search } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
-import { useAuthStore } from '@core/auth/auth.store';
 import { getSessionVersion } from '@core/api/tokens';
+import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
 import { Button } from '@shared/components/Button';
 import { Input } from '@shared/components/Input';
 import { LoadingSpinner } from '@shared/components/LoadingSpinner';
 import { Pagination } from '@shared/components/Pagination';
+import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
+import { useServerPagination } from '@shared/hooks/useServerPagination';
+import { useQueryClient } from '@tanstack/react-query';
+import { Plus, Search } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { companyDiscoveryKeys, useCompanyDiscovery, useMyCompanyJoinRequests } from '../api/company.api';
 import { companyError } from '../api/company.errors';
 import { useCompanyContext } from '../api/useCompanyContext';
-import { CreateCompanyForm } from '../components/CreateCompanyForm';
-import { JoinCompanyForm } from '../components/JoinCompanyForm';
 import { CompanyDiscoveryCard } from '../components/CompanyDiscoveryCard';
 import { CompanyInfoDialog } from '../components/CompanyInfoDialog';
 import { CompanyQueryError } from '../components/CompanyQueryError';
 import { CompanySentRequests } from '../components/CompanySentRequests';
+import { CreateCompanyForm } from '../components/CreateCompanyForm';
+import { JoinCompanyForm } from '../components/JoinCompanyForm';
 import type { CompanyDiscoveryItem } from '../types';
 
 export function CompanyOnboardingPage() {
@@ -27,8 +29,9 @@ export function CompanyOnboardingPage() {
   const [params, setParams] = useSearchParams();
   const creating = params.get('mode') === 'create' && !hasCompany;
   const [draft, setDraft] = useState('');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(0);
+  const debounced = useDebouncedValue(draft.trim(), 350);
+  const search = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(debounced) ? debounced.toLowerCase() : debounced;
+  const [page, setPage] = useServerPagination(search);
   const [requestsOpen, setRequestsOpen] = useState(false);
   const [requestsPage, setRequestsPage] = useState(0);
   const [joinTarget, setJoinTarget] = useState<CompanyDiscoveryItem | null>(null);
@@ -95,16 +98,10 @@ export function CompanyOnboardingPage() {
         {!hasCompany && <Button onClick={() => setParams({ mode: 'create' })} className="min-h-11" aria-haspopup="dialog"><Plus size={18} aria-hidden="true" />Tạo công ty</Button>}
       </div>
     </header>
-    <form role="search" aria-label="Tìm kiếm công ty" onSubmit={(event) => {
-      event.preventDefault();
-      const value = draft.trim();
-      const next = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value.toLowerCase() : value;
-      if (next === search && page === 0) void query.refetch();
-      setPage(0); setSearch(next);
-    }} className="grid min-w-0 gap-4 rounded-md border border-outline-variant bg-surface-container-low p-5 sm:grid-cols-[minmax(0,1fr)_138px]">
+    <div role="search" aria-label="Tìm kiếm công ty" className="grid min-w-0 gap-4 rounded-md border border-outline-variant bg-surface-container-low p-5">
       <div className="relative min-w-0"><Input type="search" aria-label="Tên công ty, mã số thuế hoặc mã UUID công ty" placeholder="Nhập tên công ty, mã số thuế hoặc mã UUID công ty" maxLength={100} value={draft} onChange={(event) => setDraft(event.target.value)} className="min-h-11! py-2.5! ps-11 text-sm!" /><Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-3.5 text-on-surface-variant" /></div>
-      <Button type="submit" className="min-h-11">Tìm kiếm</Button>
-    </form>
+      
+    </div>
     <section aria-labelledby="company-discovery-heading" className="mt-5">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-2"><h2 id="company-discovery-heading" className="text-xl font-bold">{search ? 'Kết quả tìm kiếm' : 'Công ty tiêu biểu'}</h2><p role="status" className="text-[13px] text-on-surface-variant">{query.isPending ? 'Đang tải…' : query.isError ? 'Chưa tải được dữ liệu' : `${query.data.totalElements} công ty`}</p></div>
       {query.isPending ? <LoadingSpinner label="Đang tìm công ty..." /> : query.isError ? <CompanyQueryError error={query.error} onRetry={() => void query.refetch()} />

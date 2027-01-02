@@ -1,14 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { Send, Sprout } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { createIdempotencyKey } from '@core/api/idempotency';
 import { parseApiError } from '@core/api/problem';
 import { getSessionVersion } from '@core/api/tokens';
 import { useUiStore } from '@core/ui/ui.store';
 import { useProducts, useUnits, workspaceProducts } from '@features/catalog';
-import { Button, Input, LoadingSpinner, Select } from '@shared/components';
+import { Button, DateTimePicker, Input, LoadingSpinner, Select } from '@shared/components';
 import { formatQuantity } from '@shared/utils/format';
+import { Send, Sprout } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
 import { orderErrorMessage, useOrderMutation } from '../api/orders.api';
 import { selectionMethods, shippingOptions, type OrderAction, type OrderDraft, type OrderScope, type SupplyOrder } from '../types';
 
@@ -60,7 +60,7 @@ export function SupplyOrderForm({ scope, order, onClose, onSaved }: Props) {
   const mutation = useOrderMutation(scope);
   const [publishing, setPublishing] = useState(false);
   const attempt = useRef<{ body: string; key: string } | null>(null);
-  const { register, watch, handleSubmit, setError, formState: { errors } } = useForm<Fields>({
+  const { control: dateControl, register, watch, handleSubmit, setError, formState: { errors } } = useForm<Fields>({
     defaultValues: {
       workspaceProductId: order?.workspaceProductId ?? '',
       requestedQuantity: order ? String(order.requestedQuantity) : '',
@@ -207,17 +207,14 @@ export function SupplyOrderForm({ scope, order, onClose, onSaved }: Props) {
             </div>
           </fieldset>}
           <div className={`mt-6 ${choices}`}>
-            {bidding && <Input type="datetime-local" required label="Hạn nhận báo giá" className={control}
-              {...register('bidDeadline', { deps: 'deliveryDeadline', validate: (value) =>
-                !!value && Date.parse(instant(value)) > Date.now() || 'Chọn hạn nhận báo giá trong tương lai.' })}
-              error={errors.bidDeadline?.message} />}
-            <Input type="datetime-local" label="Hạn giao hàng" className={control} required={!!order?.deliveryDeadline}
-              {...register('deliveryDeadline', { validate: (value, data) => {
+            {bidding && <Controller name={'bidDeadline'} control={dateControl} rules={{ deps: 'deliveryDeadline', validate: (value) =>
+                !!value && Date.parse(instant(value)) > Date.now() || 'Chọn hạn nhận báo giá trong tương lai.' }} render={({ field }) => <DateTimePicker {...field} required label="Hạn nhận báo giá" className={control} error={errors.bidDeadline?.message} />} />}
+            <Controller name={'deliveryDeadline'} control={dateControl} rules={{ validate: (value, data) => {
                 if (!value) return !order?.deliveryDeadline || 'Đơn đã có hạn giao hàng. Hãy chọn thời hạn mới.';
                 if (Date.parse(instant(value)) <= Date.now()) return 'Chọn hạn giao hàng trong tương lai.';
                 if (data.selectionMethod === 'BIDDING' && data.bidDeadline && value <= data.bidDeadline) return 'Hạn giao hàng phải sau hạn nhận báo giá.';
                 return true;
-              } })} error={errors.deliveryDeadline?.message} />
+              } }} render={({ field }) => <DateTimePicker {...field} label="Hạn giao hàng" className={control} required={!!order?.deliveryDeadline} error={errors.deliveryDeadline?.message} />} />
           </div>
           <p className="mt-3 text-[13px] text-on-surface-variant">Giờ Việt Nam (GMT+7)</p>
         </section>

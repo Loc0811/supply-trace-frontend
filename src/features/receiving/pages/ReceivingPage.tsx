@@ -1,18 +1,20 @@
-import { useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { parseApiError } from '@core/api/problem';
 import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
-import { parseApiError } from '@core/api/problem';
+import { batchStatuses, useWorkspaceBatches, type BatchView } from '@features/batches';
 import { useUnits } from '@features/catalog';
 import { useWorkspaceList } from '@features/workspaces';
-import { batchStatuses, useWorkspaceBatches, type BatchView } from '@features/batches';
 import { Button, Pagination, Table, type TableColumn } from '@shared/components';
+import { IconButton } from '@shared/components/IconButton';
 import { formatDateTime, formatQuantity } from '@shared/utils/format';
-import { ReceiptForm } from '../components/ReceiptForm';
-import { ReceiptDetails } from '../components/ReceiptDetails';
-import { InventoryLedger } from '../components/InventoryLedger';
+import { ClipboardCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { receivingError, useReceipts, useReceivingError } from '../api/receiving.api';
-import type { ReceivingScope, ReceiptView } from '../types';
+import { InventoryLedger } from '../components/InventoryLedger';
+import { ReceiptDetails } from '../components/ReceiptDetails';
+import { ReceiptForm } from '../components/ReceiptForm';
+import type { ReceiptView, ReceivingScope } from '../types';
 
 export function ReceivingPage() {
   const { workspaceId } = useParams(), companyId = useAuthStore((s) => s.actor?.company?.companyId);
@@ -37,7 +39,7 @@ function Incoming({ scope }: { scope: ReceivingScope }) {
     { key: 'supplier', title: 'Nhà cung cấp', render: (b) => <span className="wrap-anywhere">{b.supplierCompanyId}</span> },
     { key: 'quantity', title: 'Lượng chuẩn bị', render: (b) => formatQuantity(b.preparedQuantity, units.data?.find((u) => u.id === b.unitId)?.code) },
     { key: 'state', title: 'Trạng thái', render: (b) => batchStatuses[b.status] ?? b.status },
-    { key: 'action', title: 'Thao tác', render: (b) => b.status === 'IN_TRANSIT' && canConfirm ? <Button disabled={!units.isSuccess} onClick={() => setSelected(b)}>Lập phiếu nhận hàng</Button> : null },
+    { key: 'action', title: 'Thao tác', render: (b) => b.status === 'IN_TRANSIT' && canConfirm ? <IconButton label={"Lập phiếu nhận hàng"} variant={'neutral'} disabled={!units.isSuccess} onClick={() => setSelected(b)}><ClipboardCheck aria-hidden="true" /></IconButton> : null },
   ];
   return <>
     <section className="overflow-hidden rounded-md border border-outline-variant bg-white"><h2 className="p-5 text-lg font-semibold">Lịch nhận hàng</h2>

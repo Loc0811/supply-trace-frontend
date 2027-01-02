@@ -1,15 +1,16 @@
-import { listQueryError } from '@shared/utils/listQuery';
-import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
-import { useServerPagination } from '@shared/hooks/useServerPagination';
-import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, Search } from 'lucide-react';
 import { parseApiError } from '@core/api/problem';
 import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
 import { useCompanyQuery } from '@features/company';
 import { Button, Input, Pagination, Select, Table, type TableColumn } from '@shared/components';
-import { forgetExtraction, savedExtraction } from '../api/extraction.api';
+import { IconButton } from '@shared/components/IconButton';
+import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
+import { useServerPagination } from '@shared/hooks/useServerPagination';
+import { listQueryError } from '@shared/utils/listQuery';
+import { ArrowDown, ArrowUp, Eye, Plus, Search } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useCertificatePage, useCertificateSnapshot, useCertificates } from '../api/certificates.api';
+import { forgetExtraction, savedExtraction } from '../api/extraction.api';
 import { CertificateForm, PdfUploadDialog } from '../components/CertificateForm';
 import { CertificateReviewPanel, CertificateStatus } from '../components/CertificateReviewPanel';
 import { certificateScopeLabels, certificateStatuses, type CertificatePdf, type CertificateView } from '../types';
@@ -91,10 +92,7 @@ function CompanyCertificates({ companyId }: { companyId: string }) {
     { key: 'expiry', title: 'Hiệu lực đến', className: 'whitespace-nowrap', render: (item) => dateLabel(item.latestRevision.validUntil) },
     { key: 'status', title: 'Trạng thái', render: (item) => <CertificateStatus item={item} /> },
     { key: 'actions', title: 'Thao tác', render: (item) =>
-      <button type="button" className="min-h-11 text-sm font-bold whitespace-nowrap text-link hover:underline"
-        onClick={() => setView({ step: 'details', certificate: item })}>
-        {statusOf(item) === 'SUBMITTED' ? 'Xét duyệt' : statusOf(item) === 'DRAFT' ? 'Xem bản nháp' : 'Xem chi tiết'}
-      </button> },
+      <IconButton label={statusOf(item) === 'SUBMITTED' ? 'Xét duyệt' : statusOf(item) === 'DRAFT' ? 'Xem bản nháp' : 'Xem chi tiết'} variant={'neutral'} type="button" onClick={() => setView({ step: 'details', certificate: item })}><Eye aria-hidden="true" /></IconButton> },
   ];
 
   return <>

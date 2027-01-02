@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react';
 import { getSessionVersion } from '@core/api/tokens';
 import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
 import { Badge } from '@shared/components/Badge';
-import { Button } from '@shared/components/Button';
 import { ConfirmModal } from '@shared/components/ConfirmModal';
+import { IconButton } from '@shared/components/IconButton';
 import { Input } from '@shared/components/Input';
 import { Select } from '@shared/components/Select';
 import { Table, type TableColumn } from '@shared/components/Table';
+import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
+import { useServerPagination } from '@shared/hooks/useServerPagination';
 import { formatDateTime } from '@shared/utils/format';
+import { Ban, RotateCcw, Search } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useAdminMutation, useModeration } from '../api/admin.api';
 import { adminError } from '../api/admin.errors';
 import type { AdminCompany, AdminUser } from '../types';
@@ -18,9 +21,9 @@ const statusLabels: Record<string, string> = { ACTIVE: 'Hoạt động', SUSPEND
 export function ModerationList({ kind }: { kind: 'companies' | 'users' }) {
   const userId = useAuthStore((state) => state.actor?.user.id);
   const [draft, setDraft] = useState('');
-  const [keyword, setKeyword] = useState('');
+  const keyword = useDebouncedValue(draft.trim(), 350);
   const [status, setStatus] = useState('');
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useServerPagination({ keyword, status });
   const [selected, setSelected] = useState<AdminCompany | AdminUser | null>(null);
   const query = useModeration(kind, keyword, status, page);
   const mutation = useAdminMutation();
@@ -30,7 +33,7 @@ export function ModerationList({ kind }: { kind: 'companies' | 'users' }) {
     { key: 'owner', title: kind === 'companies' ? 'Chủ sở hữu' : 'Công ty / Vai trò hệ thống', className: 'min-w-52 max-w-72', render: (item) => 'ownerEmail' in item ? <div className="break-words"><p>{item.ownerFullName}</p><p className="mt-1 break-all text-xs text-on-surface-variant">{item.ownerEmail}</p></div> : <div className="break-words"><p>{item.companyName || 'Chưa có công ty'}</p>{!!item.systemRoles.length && <p className="mt-1 text-xs text-link">{item.systemRoles.join(', ')}</p>}<p className="mt-1 text-xs text-on-surface-variant">{item.emailVerifiedAt ? 'Email đã xác minh' : 'Email chưa xác minh'}</p></div> },
     { key: 'status', title: 'Trạng thái', className: 'whitespace-nowrap', render: (item) => <Badge variant={item.status === 'ACTIVE' ? 'success' : item.status === 'SUSPENDED' ? 'warning' : 'neutral'}>{statusLabels[item.status]}</Badge> },
     { key: 'created', title: 'Ngày tạo', className: 'min-w-36', render: (item) => formatDateTime(item.createdAt) },
-    { key: 'actions', title: 'Thao tác', className: 'whitespace-nowrap', render: (item) => kind === 'users' && item.id === userId ? <span className="text-xs text-on-surface-variant">Tài khoản của bạn</span> : ['ACTIVE', 'SUSPENDED'].includes(item.status) ? <Button variant="secondary" disabled={mutation.isPending} onClick={() => setSelected(item)}>{item.status === 'ACTIVE' ? 'Tạm khóa' : 'Mở khóa'}</Button> : '—' },
+    { key: 'actions', title: 'Thao tác', className: "whitespace-nowrap", render: (item) => kind === 'users' && item.id === userId ? <span className="text-xs text-on-surface-variant">Tài khoản của bạn</span> : ['ACTIVE', 'SUSPENDED'].includes(item.status) ? <IconButton label={item.status === 'ACTIVE' ? 'Tạm khóa' : 'Mở khóa'} variant={item.status === 'ACTIVE' ? 'danger' : 'primary'} disabled={mutation.isPending} onClick={() => setSelected(item)}>{item.status === 'ACTIVE' ? <Ban aria-hidden="true" /> : <RotateCcw aria-hidden="true" />}</IconButton> : '—' },
   ];
   const confirm = async () => {
     if (!selected || mutation.isPending) return;
@@ -42,11 +45,10 @@ export function ModerationList({ kind }: { kind: 'companies' | 'users' }) {
     finally { if (session === getSessionVersion()) setSelected(null); }
   };
   return <section className="rounded-md border border-outline-variant bg-surface-container-low p-4 sm:p-6">
-    <form role="search" aria-label="Lọc danh sách quản trị" onSubmit={(event) => { event.preventDefault(); setPage(0); setKeyword(draft.trim()); }} className="mb-6 grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px_auto]">
-      <Input type="search" aria-label="Từ khóa" placeholder={kind === 'companies' ? 'Tên công ty hoặc mã số thuế' : 'Tên hoặc email người dùng'} maxLength={100} value={draft} onChange={(event) => setDraft(event.target.value)} />
+    <div role="search" aria-label="Lọc danh sách quản trị" className="mb-6 grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px]">
+      <div className="relative"><Input type="search" aria-label="Từ khóa" placeholder={kind === 'companies' ? 'Tên công ty hoặc mã số thuế' : 'Tên hoặc email người dùng'} className="ps-11" maxLength={100} value={draft} onChange={(event) => setDraft(event.target.value)} /><Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-4 text-on-surface-variant" /></div>
       <Select aria-label="Trạng thái" value={status} placeholder="" options={[{ value: '', label: 'Tất cả trạng thái' }, ...['ACTIVE', 'SUSPENDED', kind === 'companies' ? 'ARCHIVED' : 'DISABLED'].map((value) => ({ value, label: statusLabels[value] }))]} onChange={(event) => { setPage(0); setStatus(event.target.value); }} />
-      <Button type="submit">Tìm kiếm</Button>
-    </form>
+    </div>
     {query.isError ? <AdminQueryError error={query.error} onRetry={() => void query.refetch()} /> : <Table caption={kind === 'companies' ? 'Danh sách công ty hệ thống' : 'Danh sách tài khoản hệ thống'} columns={columns} dataSource={query.data?.content ?? []} rowKey={(item) => item.id} loading={query.isPending} emptyText="Không có kết quả phù hợp." pagination={{ page, totalPages: query.data?.totalPages ?? 0, onPageChange: setPage }} />}
     <ConfirmModal isOpen={Boolean(selected)} title={selected?.status === 'ACTIVE' ? 'Tạm khóa?' : 'Mở khóa?'} description={selected ? `${'name' in selected ? selected.name : selected.email}: ${selected.status === 'ACTIVE' ? kind === 'companies' ? 'Các thành viên sẽ mất quyền truy cập nghiệp vụ của công ty cho đến khi được mở khóa.' : 'Mọi phiên đăng nhập sẽ bị thu hồi. Người dùng không thể đăng nhập đến khi được mở khóa.' : 'Khôi phục trạng thái hoạt động.'}` : ''} confirmLabel={selected?.status === 'ACTIVE' ? 'Tạm khóa' : 'Mở khóa'} variant={selected?.status === 'ACTIVE' ? 'danger' : 'primary'} isPending={mutation.isPending} onClose={() => setSelected(null)} onConfirm={() => void confirm()} />
   </section>;

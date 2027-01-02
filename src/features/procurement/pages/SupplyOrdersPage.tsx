@@ -1,13 +1,13 @@
-import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
-import { readPage } from '@shared/utils/listQuery';
-import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, ChevronDown, ChevronRight, Plus, Search, SlidersHorizontal } from 'lucide-react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
 import { useWorkspaceList } from '@features/workspaces';
-import { Button, Input, LoadingSpinner, Pagination, Select, Table, type TableColumn } from '@shared/components';
+import { Button, DatePicker, Input, LoadingSpinner, Pagination, Select, Table, type TableColumn } from '@shared/components';
+import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
 import { formatQuantity } from '@shared/utils/format';
+import { readPage } from '@shared/utils/listQuery';
+import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, ChevronDown, ChevronRight, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useOrderError, useOrderProduct, useSupplyOrders } from '../api/orders.api';
 import { OrderDetails, OrderStatus } from '../components/OrderDetails';
 import { SupplyOrderForm } from '../components/SupplyOrderForm';
@@ -167,7 +167,7 @@ function OrderList({ scope, canManage }: { scope: OrderScope; canManage: boolean
           onClick={() => setFiltersOpen(!filtersOpen)}><SlidersHorizontal size={18} />Bộ lọc{(method || shipping) && ' •'}<ChevronDown size={14} /></Button>
       </div>
       {(dateOpen || filtersOpen || deadline || method || shipping) && <div className="flex flex-wrap items-end gap-4 px-4 pb-5 sm:px-6">
-        {dateOpen && <Input type="date" label="Ngày giao hàng" value={deadline} onChange={(e) => update('deadline', e.target.value)} />}
+        {dateOpen && <DatePicker label="Ngày giao hàng" value={deadline} onChange={(nextValue) => update('deadline', nextValue)} />}
         {filtersOpen && <>
           <Select label="Hình thức" placeholder="" options={options('Tất cả hình thức', selectionMethods)}
             value={method} onChange={(e) => update('method', e.target.value)} />

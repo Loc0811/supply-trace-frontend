@@ -72,9 +72,11 @@ export async function uploadCompanyFile(companyId: UUID, file: File): Promise<Fi
 export async function getCompanyFileDownloadUrl(
   companyId: UUID,
   fileId: UUID,
+  disposition: 'inline' | 'attachment' = 'attachment',
 ): Promise<DownloadUrlResponse> {
   const { data } = await apiClient.get<DownloadUrlResponse>(
     `/companies/${companyId}/files/${fileId}/download-url`,
+    { params: { disposition } },
   );
   return data;
 }

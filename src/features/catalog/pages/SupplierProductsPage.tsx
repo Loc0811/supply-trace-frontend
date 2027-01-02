@@ -1,10 +1,12 @@
-import { useState } from 'react';
 import { useAuthStore } from '@core/auth/auth.store';
 import { useCompanyQuery } from '@features/company';
+import { IconButton } from '@shared/components/IconButton';
+import { Link2 } from 'lucide-react';
+import { useState } from 'react';
 import { supplierProducts } from '../api/products.api';
 import { ProductCatalog } from '../components/ProductCatalog';
-import { SupplierProductForm } from '../components/SupplierProductForm';
 import { SupplierMappingProposalDialog } from '../components/SupplierMappingProposalDialog';
+import { SupplierProductForm } from '../components/SupplierProductForm';
 import type { SupplierProduct } from '../types';
 
 export function SupplierProductsPage() {
@@ -23,8 +25,7 @@ export function SupplierProductsPage() {
         render: (item) => <span className="line-clamp-2 wrap-anywhere text-on-surface-variant">{item.description || '—'}</span>,
       }}
       renderRowActions={(item) => hasSupply && item.status === 'ACTIVE' &&
-        <button type="button" aria-label={`Gửi liên kết ${item.name}`} className="min-h-11 px-2 hover:underline"
-          onClick={() => setProposal(item)}>Gửi liên kết</button>}>
+        <IconButton label={"Gửi liên kết sản phẩm"} variant="neutral" type="button" onClick={() => setProposal(item)}><Link2 aria-hidden="true" /></IconButton>}>
       {(dialog) => <SupplierProductForm {...dialog} resource={resource} scopeName={name} />}
     </ProductCatalog>
     {hasSupply && proposal?.companyId === companyId &&

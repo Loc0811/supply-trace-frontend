@@ -7,7 +7,7 @@ import type { CompanyBundle, CompanyDiscoveryItem, CompanyJoinRequest, CompanyJo
 
 export const companyApi = {
   async discover(search: string, page: number, signal?: AbortSignal): Promise<PageResponse<CompanyDiscoveryItem>> {
-    const { data } = await apiClient.get<PageResponse<CompanyDiscoveryItem>>('/companies/discover', { params: { q: search, page, size: 6 }, signal });
+    const { data } = await apiClient.get<PageResponse<CompanyDiscoveryItem>>('/companies/discover', { params: { q: search || undefined, page, size: 6 }, signal });
     return data;
   },
   async myJoinRequests(page: number, signal?: AbortSignal): Promise<PageResponse<CompanyJoinRequestItem>> {

@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import {
   AuthGuard,
   BundleGuard,
@@ -15,7 +15,7 @@ import {
   CompanyProfilePage,
   DashboardPage,
 } from '@features/company';
-import { WorkspaceCeilingPage, WorkspaceFindPage, WorkspaceListPage, WorkspaceOverviewPage, WorkspacePartnersPage, WorkspaceRolesPage } from '@features/workspaces';
+import { WorkspaceCeilingPage, WorkspaceFindPage, WorkspaceListPage, WorkspaceOverviewPage, WorkspaceRolesPage } from '@features/workspaces';
 import {
   LocationsPage,
   SupplierProductsPage,
@@ -45,6 +45,11 @@ import {
 } from '@features/admin';
 import { LoadingSpinner } from '@shared/components/LoadingSpinner';
 import { Outlet } from 'react-router-dom';
+
+function WorkspacePartnersRedirect() {
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: '../overview', search, hash }} replace />;
+}
 
 function SessionGate({ loading }: { loading: boolean }) {
   if (loading) return <LoadingSpinner fullScreen label="Đang tải phiên làm việc..." />;
@@ -132,7 +137,7 @@ export function AppRouter({ isBootstrapping }: { isBootstrapping: boolean }) {
             <Route path="/workspaces/:workspaceId">
               <Route index element={<Navigate to="overview" replace />} />
               <Route path="overview" element={<WorkspaceOverviewPage />} />
-              <Route path="partners" element={<WorkspacePartnersPage />} />
+              <Route path="partners" element={<WorkspacePartnersRedirect />} />
               <Route path="roles" element={<WorkspaceRolesPage />} />
               <Route path="permissions" element={<WorkspaceCeilingPage />} />
               <Route path="products" element={<WorkspaceProductsPage />} />

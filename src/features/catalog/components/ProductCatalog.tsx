@@ -1,11 +1,12 @@
-import { listQueryError } from '@shared/utils/listQuery';
-import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
-import { useServerPagination } from '@shared/hooks/useServerPagination';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Plus } from 'lucide-react';
 import { parseApiError } from '@core/api/problem';
 import { useUiStore } from '@core/ui/ui.store';
 import { Button, Input, Pagination, Select, Table, type TableColumn } from '@shared/components';
+import { IconButton } from '@shared/components/IconButton';
+import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
+import { useServerPagination } from '@shared/hooks/useServerPagination';
+import { listQueryError } from '@shared/utils/listQuery';
+import { Eye, Pencil, Plus } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { productPageSize, useProductPage, type ProductResource } from '../api/products.api';
 import type { Product } from '../types';
 
@@ -59,30 +60,29 @@ export function ProductCatalog<T extends Product>({ title, subtitle, resource, e
       <span className={`inline-flex rounded-md px-3 py-1 text-[13px] font-semibold ${item.status === 'ACTIVE' ? 'bg-primary-container text-link' : 'bg-surface-container-high text-on-surface-variant'}`}>
         {item.status === 'ACTIVE' ? 'Hoạt động' : 'Ngừng hoạt động'}
       </span> },
-    { key: 'actions', title: 'Thao tác', className: renderRowActions ? 'w-72' : 'w-48', render: (item) =>
-      <div className="flex items-center gap-4 whitespace-nowrap font-semibold text-link">
-        <button type="button" aria-label={`Chi tiết ${item.name}`} className="min-h-11 px-2 hover:underline"
-          onClick={() => setDialog({ product: item, readOnly: true })}>Chi tiết</button>
-        {canManage && <button type="button" aria-label={`Sửa ${item.name}`} className="min-h-11 px-2 hover:underline"
-          onClick={() => setDialog({ product: item, readOnly: false })}>Sửa</button>}
+    { key: 'actions', title: 'Thao tác', className: 'whitespace-nowrap', render: (item) =>
+      <div className="flex items-center gap-1.5 whitespace-nowrap font-semibold text-link">
+        <IconButton label={"Xem chi tiết"} variant={'neutral'} type="button" onClick={() => setDialog({ product: item, readOnly: true })}><Eye aria-hidden="true" /></IconButton>
+        {canManage && <IconButton label={"Chỉnh sửa"} variant={'neutral'} type="button" onClick={() => setDialog({ product: item, readOnly: false })}><Pencil aria-hidden="true" /></IconButton>}
         {renderRowActions?.(item)}
       </div> },
   ];
 
   return <>
-    <header className="mb-8">
+    <header className="mb-8 flex flex-wrap items-center justify-between gap-4"><div className="min-w-0">
       <h1 className="text-3xl font-bold">{title}</h1>
       <p className="mt-3 text-[15px] wrap-anywhere text-on-surface-variant">{subtitle}</p>
+      </div>{canManage && <Button disabled={!query.isSuccess} className="min-h-11" onClick={() => setDialog({ readOnly: false })}>
+          <Plus size={16} aria-hidden="true" />Thêm sản phẩm
+        </Button>}
     </header>
     <section className="flex flex-col overflow-hidden rounded-md border border-outline-variant bg-surface-container-low lg:min-h-[min(699px,calc(100dvh-240px))]">
-      <div className={`grid items-end gap-5 p-4 sm:p-6 lg:pb-16 ${canManage ? 'md:grid-cols-[minmax(0,478fr)_minmax(0,286fr)_minmax(11rem,262fr)]' : 'md:grid-cols-[2fr_1fr]'}`}>
+      <div className="grid items-end gap-5 p-4 sm:p-6 md:grid-cols-[2fr_1fr]">
         <Input label="Tìm sản phẩm" type="search" maxLength={100} placeholder="Nhập mã hoặc tên sản phẩm" value={search}
           onChange={(event) => { setSearch(event.target.value); }} />
         <Select label="Trạng thái" placeholder="" value={status} options={[{ value: '', label: 'Tất cả trạng thái' }, ...statusOptions]}
           onChange={(event) => { setStatus(event.target.value); setPage(0); }} />
-        {canManage && <Button disabled={!query.isSuccess} className="min-h-11" onClick={() => setDialog({ readOnly: false })}>
-          <Plus size={16} aria-hidden="true" />Thêm sản phẩm
-        </Button>}
+        
       </div>
       <Table caption={title} dataSource={rows} columns={columns} rowKey={(item) => item.id} loading={query.isPending}
         className="relative [&>div]:rounded-none [&>div]:border-x-0 [&>div]:border-t-0 [&_thead]:bg-surface-container [&_th]:text-[13px] [&_td]:h-[84px]"

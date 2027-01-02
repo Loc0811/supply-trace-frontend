@@ -1,22 +1,22 @@
-import { useEffect, useState } from 'react';
-import { History, Store } from 'lucide-react';
 import { getSessionVersion } from '@core/api/tokens';
 import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
-import { Button } from '@shared/components/Button';
 import { Badge } from '@shared/components/Badge';
+import { ConfirmModal } from '@shared/components/ConfirmModal';
+import { IconButton } from '@shared/components/IconButton';
 import { LoadingSpinner } from '@shared/components/LoadingSpinner';
 import { PageHeader } from '@shared/components/PageHeader';
-import { ConfirmModal } from '@shared/components/ConfirmModal';
-import { useCompanyQuery } from '../api/company.queries';
+import { History, Pencil, Store } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { companyError } from '../api/company.errors';
+import { useCompanyQuery } from '../api/company.queries';
 import { useOwnershipMutation, useOwnershipTransfers, type OwnershipAction } from '../api/ownership.api';
 import { CompanyProfileForm } from '../components/CompanyProfileForm';
 import { CompanyQueryError } from '../components/CompanyQueryError';
 import { CompanyStatus } from '../components/CompanyStatus';
-import { MemberList } from '../components/MemberList';
 import { JoinRequestList } from '../components/JoinRequestList';
 import { LeaveCompanyButton } from '../components/LeaveCompanyButton';
+import { MemberList } from '../components/MemberList';
 import { OwnershipHistoryDialog, OwnershipTransferPanel } from '../components/OwnershipTransferPanel';
 import type { CompanyMember } from '../types';
 
@@ -91,8 +91,8 @@ export function CompanyProfilePage() {
       <div className="min-w-0 flex-1 basis-60"><h2 className="break-words text-2xl font-bold">{company.name}</h2><p className="mt-3 break-all text-sm text-on-surface-variant">MST: {company.taxCode || 'Chưa cập nhật'}</p><p className="mt-2 break-all text-xs text-on-surface-variant">Mã công ty: {company.id}</p></div>
       <div className="flex flex-wrap items-center gap-3"><CompanyStatus status={company.status} />{actor?.company?.owner && <Badge variant="warning">Chủ sở hữu</Badge>}</div>
       <div className="ml-auto flex max-w-full flex-wrap items-start gap-3">
-        <Button variant="secondary" className="min-h-11 sm:min-w-40" onClick={() => setEditing(true)}>Chỉnh sửa</Button>
-        <Button variant="secondary" className="min-h-11" aria-label="Lịch sử chuyển quyền" title="Lịch sử chuyển quyền" aria-haspopup="dialog" aria-expanded={historyOpen} onClick={() => setHistoryOpen(true)}><History size={20} aria-hidden="true" /></Button>
+        <IconButton label={"Chỉnh sửa thông tin công ty"} variant="neutral" onClick={() => setEditing(true)}><Pencil aria-hidden="true" /></IconButton>
+        <IconButton label={"Lịch sử chuyển quyền sở hữu"} variant="neutral" aria-haspopup="dialog" aria-expanded={historyOpen} onClick={() => setHistoryOpen(true)}><History aria-hidden="true" /></IconButton>
         <LeaveCompanyButton key={`${companyId}-leave`} companyId={companyId} companyName={company.name} />
       </div>
     </section>

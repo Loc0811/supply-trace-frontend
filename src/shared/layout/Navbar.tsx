@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { Box, ChevronDown, Menu, ScanLine } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@core/auth/auth.store';
 import { useLogout } from '@core/auth/useLogout';
-import { QrScanner } from '@features/trace';
 import { NotificationBell } from '@features/notifications';
+import { Box, ChevronDown, Menu } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 
 interface NavbarProps { onOpenMobileMenu: () => void; mobileMenuOpen: boolean }
 
@@ -15,10 +14,9 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
   const { logout, isPending } = useLogout();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [scanning, setScanning] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => { setMenuOpen(false); setScanning(false); }, [location.key]);
+  useEffect(() => { setMenuOpen(false); }, [location.key]);
   useEffect(() => {
     if (!menuOpen) return;
     const outside = (event: PointerEvent) => {
@@ -58,7 +56,6 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
     : location.pathname === '/home/workspaces/find' ? 'Không gian làm việc / Tìm không gian'
     : location.pathname === '/home/workspaces' ? 'Không gian làm việc / Không gian của tôi'
     : workspace && location.pathname.endsWith('/overview') ? `${workspace.name} / Thông tin không gian`
-    : workspace && location.pathname.endsWith('/partners') ? `${workspace.name} / Đối tác và thành viên`
     : workspace && location.pathname.endsWith('/roles') ? `${workspace.name} / Vai trò không gian`
     : workspace && location.pathname.endsWith('/permissions') ? `${workspace.name} / Giới hạn quyền`
     : workspace && location.pathname.endsWith('/products') ? `${workspace.name} / Sản phẩm`
@@ -76,7 +73,6 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
       <p className="hidden truncate text-sm text-on-surface-variant lg:block">{breadcrumb}</p>
     </div>
     <div className="flex shrink-0 items-center gap-1 sm:gap-4">
-      <button type="button" onClick={() => setScanning(true)} className="grid size-11 place-items-center rounded-md hover:bg-surface" aria-label="Quét mã QR"><ScanLine size={20} /></button>
       {hasCompany && <NotificationBell />}
       <div className="relative" ref={dropdownRef}>
         <button ref={triggerRef} type="button" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-controls="account-actions" aria-label="Tài khoản" className="flex min-h-11 items-center gap-3 rounded-md px-1 hover:bg-surface sm:px-2">
@@ -93,6 +89,5 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
         </div>}
       </div>
     </div>
-    {scanning && <QrScanner onClose={() => setScanning(false)} />}
   </header>;
 }

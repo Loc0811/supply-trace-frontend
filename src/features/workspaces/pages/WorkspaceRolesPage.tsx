@@ -44,7 +44,7 @@ export function WorkspaceRolesPage() {
   return <div>
     <nav aria-label="Điều hướng không gian" className="mb-5 flex flex-wrap gap-5 text-sm font-bold text-link">
       <Link to={`/workspaces/${workspaceId}/overview`} className="inline-flex min-h-10 items-center hover:underline">Thông tin không gian</Link>
-      <Link to={`/workspaces/${workspaceId}/partners?tab=members`} className="inline-flex min-h-10 items-center hover:underline">Thành viên công ty</Link>
+      <Link to={`/workspaces/${workspaceId}/overview?tab=members`} className="inline-flex min-h-10 items-center hover:underline">Thành viên công ty</Link>
     </nav>
     <PageHeader title="Vai trò không gian" description={`${workspace.name} / Thiết lập vai trò và quyền của công ty trong không gian.`} />
     <WorkspaceRolesContent key={`${companyId}:${workspaceId}`} companyId={companyId} workspace={workspace} />

@@ -1,18 +1,19 @@
-import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
-import { useServerPagination } from '@shared/hooks/useServerPagination';
-import { listQueryError } from '@shared/utils/listQuery';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Plus, Search } from 'lucide-react';
 import { parseApiError } from '@core/api/problem';
 import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
 import { supplierProducts, useLocations, useProducts } from '@features/catalog';
 import { useCompanyQuery } from '@features/company';
 import { Button, Input, LoadingSpinner, Pagination, Select, Table, type TableColumn } from '@shared/components';
-import { useProductionCyclePage, useProductionCycle } from '../api/production.api';
-import { CycleForm } from '../components/CycleForm';
+import { IconButton } from '@shared/components/IconButton';
+import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
+import { useServerPagination } from '@shared/hooks/useServerPagination';
+import { listQueryError } from '@shared/utils/listQuery';
+import { ArrowLeft, Eye, Plus, Search } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useProductionCycle, useProductionCyclePage } from '../api/production.api';
 import { ActivityTypeList } from '../components/ActivityTypeList';
+import { CycleForm } from '../components/CycleForm';
 import { JournalList } from '../components/JournalList';
 import { cycleStatuses, productionTypes, type CycleStatus, type CycleView } from '../types';
 
@@ -108,11 +109,8 @@ function CompanyCycles({ companyId }: { companyId: string }) {
     { key: 'start', title: 'Bắt đầu', className: 'text-[13px] whitespace-nowrap', render: (item) => dateLabel(item.startedOn) },
     { key: 'expected', title: 'Dự kiến kết thúc', className: 'text-[13px] whitespace-nowrap', render: (item) => dateLabel(item.expectedEndOn) },
     { key: 'status', title: 'Trạng thái', className: 'w-40', render: (item) => <Status status={item.status} /> },
-    { key: 'actions', title: 'Thao tác', className: 'whitespace-nowrap', render: (item) =>
-      <Link to={`?cycle=${item.id}`} aria-label={`Chi tiết ${item.name}`}
-        className="inline-flex min-h-11 items-center gap-1 text-[13px] font-bold text-link hover:underline">
-        Chi tiết <ArrowRight size={14} aria-hidden="true" />
-      </Link> },
+    { key: 'actions', title: 'Thao tác', className: "whitespace-nowrap", render: (item) =>
+      <IconButton label={"Xem chi tiết"} variant={'neutral'} to={`?cycle=${item.id}`}><Eye aria-hidden="true" /></IconButton> },
   ];
 
   const tabClass = 'border-b-[3px] border-transparent py-3 font-semibold text-on-surface-variant aria-[current=page]:border-primary aria-[current=page]:font-bold aria-[current=page]:text-link';

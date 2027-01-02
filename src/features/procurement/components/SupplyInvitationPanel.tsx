@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { useAuthStore } from '@core/auth/auth.store';
 import { createIdempotencyKey } from '@core/api/idempotency';
-import { getSessionVersion } from '@core/api/tokens';
 import { parseApiError } from '@core/api/problem';
+import { getSessionVersion } from '@core/api/tokens';
+import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
-import { Button, ConfirmModal, Input, LoadingSpinner, Pagination, Select, Table, type TableColumn } from '@shared/components';
+import { Button, ConfirmModal, DateTimePicker, Input, LoadingSpinner, Pagination, Select, Table, type TableColumn } from '@shared/components';
+import { IconButton } from '@shared/components/IconButton';
 import { formatCurrencyVnd, formatDateTime, formatQuantity } from '@shared/utils/format';
+import { Check, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import { invitationError, useInvitationMutation, useInvitations, useSupplyCandidates } from '../api/invitations.api';
 import { shippingOptions, type InvitationAction, type OrderScope, type SupplyInvitation, type SupplyOrder } from '../types';
 
@@ -27,7 +29,7 @@ export function SupplyInvitationPanel({ scope, order, canManage }: {
   const mutation = useInvitationMutation(scope, order.id);
   const attempt = useRef<{ body: string; key: string } | null>(null);
   const acceptKeys = useRef(new Map<string, string>());
-  const { register, watch, setValue, handleSubmit, setError, formState: { errors } } = useForm<Fields>({
+  const { control, register, watch, setValue, handleSubmit, setError, formState: { errors } } = useForm<Fields>({
     defaultValues: { company: '', product: '', price: '', expiry: '' },
   });
   const fields = watch();
@@ -119,11 +121,10 @@ export function SupplyInvitationPanel({ scope, order, canManage }: {
     { key: 'actions', title: 'Thao tác', render: (i) => {
       const active = open && i.status === 'PENDING' && Date.parse(i.expiresAt) > now;
       return <div className="flex flex-wrap gap-2">
-        {active && canManage && <Button variant="secondary" disabled={busy}
-          onClick={() => setConfirm({ action: 'cancel', item: i })}>Hủy lời mời</Button>}
+        {active && canManage && <IconButton label={"Hủy lời mời"} variant={'danger'} disabled={busy} onClick={() => setConfirm({ action: 'cancel', item: i })}><X aria-hidden="true" /></IconButton>}
         {active && canRespond && i.supplierCompanyId === scope.companyId && <>
-          <Button variant="secondary" disabled={busy} onClick={() => setConfirm({ action: 'reject', item: i })}>Từ chối</Button>
-          <Button disabled={busy} onClick={() => setConfirm({ action: 'accept', item: i })}>Chấp nhận lời mời</Button>
+          <IconButton label={"Từ chối"} variant={'danger'} disabled={busy} onClick={() => setConfirm({ action: 'reject', item: i })}><X aria-hidden="true" /></IconButton>
+          <IconButton label={"Chấp nhận lời mời"} variant={'neutral'} disabled={busy} onClick={() => setConfirm({ action: 'accept', item: i })}><Check aria-hidden="true" /></IconButton>
         </>}
         {i.respondedAt && <span className="text-sm text-on-surface-variant">{formatDateTime(i.respondedAt)}</span>}
       </div>;
@@ -148,9 +149,9 @@ export function SupplyInvitationPanel({ scope, order, canManage }: {
           <Input label={'Đơn giá (đ/' + (order.productSnapshot.unitCode ?? 'đơn vị') + ')'} required inputMode="decimal" {...register('price', {
             validate: (v) => /^\d{1,16}([.,]\d{1,2})?$/.test(v.trim()) && Number(v.replace(',', '.')) > 0 || 'Nhập đơn giá lớn hơn 0, tối đa 2 chữ số thập phân.',
           })} error={errors.price?.message} />
-          <Input label="Hạn phản hồi" type="datetime-local" required hint="Giờ Việt Nam (GMT+7)" {...register('expiry', {
+          <Controller name={'expiry'} control={control} rules={{
             validate: (v) => !!v && Date.parse(v + '+07:00') > Date.now() || 'Chọn hạn phản hồi trong tương lai.',
-          })} error={errors.expiry?.message} />
+          }} render={({ field }) => <DateTimePicker {...field} label="Hạn phản hồi" required hint="Giờ Việt Nam (GMT+7)" error={errors.expiry?.message} />} />
         </div>
       </fieldset>
       <aside className="min-w-0 space-y-5 rounded-md border border-outline-variant bg-white p-4 sm:p-6">

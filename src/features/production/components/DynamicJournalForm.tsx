@@ -1,13 +1,14 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Paperclip, X } from 'lucide-react';
 import { parseApiError } from '@core/api/problem';
 import { getSessionVersion } from '@core/api/tokens';
 import { uploadCompanyFile } from '@core/api/upload';
 import { useUiStore } from '@core/ui/ui.store';
-import { Button, FormField, Input, LoadingSpinner, Select } from '@shared/components';
+import { Button, DateTimePicker, FormField, Input, LoadingSpinner, Select } from '@shared/components';
+import { DatePicker } from '@shared/components/DatePicker';
 import { controlClassName } from '@shared/components/formStyles';
 import { formatFileSize } from '@shared/utils/format';
+import { useQuery } from '@tanstack/react-query';
+import { Paperclip, X } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { journalVersions, useJournalMutation } from '../api/journals.api';
 import type { ActivityField, ActivityType, CycleView, JournalData, JournalInput, JournalView } from '../types';
 
@@ -51,6 +52,7 @@ function JournalField({ field, value, onChange, error }: {
     <textarea id={id} className={controlClassName} rows={3} required={field.required} value={value} onChange={update}
       maxLength={4000} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} />
   </FormField>;
+  if (field.type === 'date') return <DatePicker {...props} onChange={onChange} />;
   return <Input {...props} type={field.type} step={field.type === 'number' ? 'any' : undefined} onChange={update} />;
 }
 
@@ -176,8 +178,7 @@ export function DynamicJournalForm({ companyId, cycle, locationName, activities,
             <Select label="Loại hoạt động" required value={typeId} placeholder="Chọn loại hoạt động"
               options={active.map((item) => ({ value: item.id, label: item.name }))}
               onChange={(e) => { setTypeId(e.target.value); changeVersion(''); }} />
-            <Input type="datetime-local" label="Thời gian" required value={occurredAt}
-              onChange={(e) => { setOccurredAt(e.target.value); clearError('occurredAt'); }} error={errors.occurredAt} />
+            <DateTimePicker label="Thời gian" required value={occurredAt} onChange={(nextValue) => { setOccurredAt(nextValue); clearError('occurredAt'); }} error={errors.occurredAt} />
           </div>
           {!active.length ? <p className="text-sm text-on-surface-variant">Chưa có loại hoạt động đang sử dụng.</p>
             : !typeId ? null : versions.isPending ? <LoadingSpinner /> : versions.isError

@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
-import { FileText } from 'lucide-react';
 import { parseApiError } from '@core/api/problem';
 import { getSessionVersion } from '@core/api/tokens';
 import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
-import { Button, FormField, LoadingSpinner } from '@shared/components';
+import { Button, FormField, IconButton, LoadingSpinner } from '@shared/components';
 import { controlClassName } from '@shared/components/formStyles';
 import { formatDateTime, formatFileSize } from '@shared/utils/format';
+import { Download, ExternalLink, FileText } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { certificateFileUrl, useCertificateAction, useCertificatePdf } from '../api/certificates.api';
 import { certificateScopeLabels, certificateStatuses, type CertificateRevision, type CertificateView } from '../types';
 import { CertificateDialog } from './CertificateForm';
@@ -45,7 +45,7 @@ function CertificateDocument({ companyId, revision }: { companyId: string; revis
   const pdf = useCertificatePdf(companyId, revision.fileId);
   const [previewUrl, setPreviewUrl] = useState('');
   const preview = pdf.isSuccess && pdf.data ? previewUrl : '';
-  const [opening, setOpening] = useState(false);
+  const [opening, setOpening] = useState<'inline' | 'attachment' | null>(null);
   const forbidden = pdf.isError && parseApiError(pdf.error).status === 403;
   useEffect(() => {
     if (!pdf.data) return;
@@ -57,27 +57,42 @@ function CertificateDocument({ companyId, revision }: { companyId: string; revis
     if (pdf.error) useUiStore.getState().toastError(forbidden ? 'Bạn không có quyền xem PDF chứng nhận.' : 'Không tải được PDF chứng nhận.');
   }, [pdf.error, forbidden]);
 
-  async function openOriginal() {
-    const tab = window.open('about:blank', '_blank');
-    if (!tab) return useUiStore.getState().toastError('Hãy cho phép mở cửa sổ mới để xem PDF.');
-    tab.opener = null;
+  async function openOriginal(disposition: 'inline' | 'attachment') {
+    if (opening || forbidden) return;
+    const tab = disposition === 'inline' ? window.open('about:blank', '_blank') : null;
+    if (disposition === 'inline' && !tab) return useUiStore.getState().toastError('Hãy cho phép mở cửa sổ mới để xem PDF.');
+    if (tab) tab.opener = null;
     const session = getSessionVersion();
-    setOpening(true);
+    setOpening(disposition);
     try {
-      const url = await certificateFileUrl(companyId, revision.fileId);
-      if (session !== getSessionVersion()) return tab.close();
-      tab.location.replace(url);
+      const url = await certificateFileUrl(companyId, revision.fileId, disposition);
+      if (session !== getSessionVersion()) { tab?.close(); return; }
+      if (tab) tab.location.replace(url);
+      else {
+        const link = document.createElement('a');
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.referrerPolicy = 'no-referrer';
+        document.body.append(link);
+        link.click();
+        link.remove();
+      }
     } catch (err) {
-      tab.close();
+      tab?.close();
       if (session === getSessionVersion()) useUiStore.getState().toastError(parseApiError(err).status === 403
-        ? 'Bạn không có quyền xem PDF chứng nhận.' : 'Không mở được PDF. Vui lòng thử lại.');
-    } finally {
-      setOpening(false);
-    }
+        ? 'Bạn không có quyền xem hoặc tải PDF chứng nhận.' : 'Không mở được PDF. Vui lòng thử lại.');
+    } finally { setOpening(null); }
   }
 
   return <section className="flex min-w-0 flex-col rounded-md border border-outline-variant bg-white p-4 sm:p-6">
-    <h2 className="mb-6 text-[19px] font-bold">Tài liệu đính kèm</h2>
+    <header className="mb-6 flex flex-wrap items-center justify-between gap-2">
+      <h2 className="text-[19px] font-bold">Tài liệu đính kèm</h2>
+      <div className="flex gap-1">
+        <IconButton label="Mở PDF gốc trong tab mới" disabled={forbidden || !!opening} loading={opening === 'inline'} onClick={() => void openOriginal('inline')}><ExternalLink aria-hidden="true" /></IconButton>
+        <IconButton label="Tải xuống PDF" disabled={forbidden || !!opening} loading={opening === 'attachment'} onClick={() => void openOriginal('attachment')}><Download aria-hidden="true" /></IconButton>
+      </div>
+    </header>
     <div className="grid h-[42dvh] min-h-64 overflow-hidden rounded-md border border-outline-variant bg-surface md:h-[458px]">
       {pdf.isPending || (pdf.isSuccess && pdf.data && !preview) ? <LoadingSpinner label="Đang tải PDF..." /> : preview ?
         <iframe title="Bản xem trước PDF" src={`${preview}#toolbar=0&navpanes=0&view=FitH`} className="h-full w-full" /> :
@@ -92,8 +107,6 @@ function CertificateDocument({ companyId, revision }: { companyId: string; revis
     <p className="my-5 text-sm wrap-anywhere text-on-surface-variant">
       {revision.number || revision.name} • Bản {revision.revisionNumber}{pdf.data && ` • ${formatFileSize(pdf.data.size)}`}
     </p>
-    <Button variant="secondary" className={`${outline} mt-auto w-full`} disabled={pdf.isPending || forbidden} loading={opening}
-      onClick={() => void openOriginal()}>Mở PDF gốc</Button>
   </section>;
 }
 

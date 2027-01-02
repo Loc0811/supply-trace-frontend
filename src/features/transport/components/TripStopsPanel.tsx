@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import { useIsMutating } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
 import { getSessionVersion } from '@core/api/tokens';
 import { useUiStore } from '@core/ui/ui.store';
 import { Button, ConfirmModal, Table, type TableColumn } from '@shared/components';
+import { IconButton } from '@shared/components/IconButton';
 import { formatDateTime } from '@shared/utils/format';
+import { useIsMutating } from '@tanstack/react-query';
+import { ArrowDown, ArrowUp, Eye, GripVertical, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { tripError, useTripCommand, useTripStopOrder } from '../api/trips.api';
-import { AddStopDialog, StopCargoDialog } from './TripManifestEditor';
 import type { TripCargo, TripScope, TripStop, TripView } from '../types';
+import { AddStopDialog, StopCargoDialog } from './TripManifestEditor';
 
 function cargoSummary(cargo: TripCargo[]) {
   if (!cargo.length) return 'Chưa có lô';
@@ -79,8 +80,8 @@ export function TripStopsPanel({ scope, trip, fetching = false }: { scope: TripS
     { key: 'status', title: 'Trạng thái', className: 'whitespace-nowrap', render: (s) => ({ PENDING: 'Chờ giao', ARRIVED: 'Đã đến', COMPLETED: 'Hoàn tất', CANCELLED: 'Đã hủy' }[s.status] ?? s.status) },
     { key: 'arrived', title: 'Đã đến lúc', className: 'whitespace-nowrap', render: (s) => formatDateTime(s.arrivedAt) },
     { key: 'actions', title: 'Thao tác', render: (s) => <div className="flex flex-wrap gap-2">
-      <Button variant="secondary" disabled={busy} onClick={() => setCargoStopId(s.id)}>{canEdit ? 'Xem / Thêm lô' : 'Xem lô'}</Button>
-      {canEdit && <Button variant="secondary" className="text-error" disabled={busy} onClick={() => setRemovingStopId(s.id)}>Xóa</Button>}
+      <IconButton label={canEdit ? 'Xem / Thêm lô' : 'Xem lô'} variant={'neutral'} disabled={busy} onClick={() => setCargoStopId(s.id)}><Eye aria-hidden="true" /></IconButton>
+      {canEdit && <IconButton label={"Xóa điểm giao"} variant={'danger'} disabled={busy} onClick={() => setRemovingStopId(s.id)}><Trash2 aria-hidden="true" /></IconButton>}
     </div> },
   ];
   return <>

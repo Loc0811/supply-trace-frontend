@@ -1,11 +1,13 @@
-import { useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { getSessionVersion } from '@core/api/tokens';
 import { createIdempotencyKey } from '@core/api/idempotency';
 import { parseApiError } from '@core/api/problem';
+import { getSessionVersion } from '@core/api/tokens';
 import { useUiStore } from '@core/ui/ui.store';
-import { Button, ConfirmModal, Input, Table, type TableColumn } from '@shared/components';
+import { Button, ConfirmModal, DateTimePicker, Input, Table, type TableColumn } from '@shared/components';
+import { IconButton } from '@shared/components/IconButton';
 import { formatCurrencyVnd, formatDateTime } from '@shared/utils/format';
+import { Check, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import { useTransportInvitations, useTransportSelectionMutation } from '../api/selection.api';
 import { tripError, useTripError } from '../api/trips.api';
 import { invitationStatuses, type TransportInvitation, type TripScope, type TripView } from '../types';
@@ -17,9 +19,9 @@ export function TransportInvitationActions({ scope, invitation: i, organizer = f
   const available = i.status === 'PENDING' && Date.parse(i.expiresAt) > Date.now();
   if (scope.kind !== 'ops' || !available || !organizer && i.transporterCompanyId !== scope.companyId) return null;
   return <div className="flex flex-wrap gap-2">
-    {organizer ? <Button variant="secondary" disabled={mutation.isPending} onClick={() => setAction('cancel')}>Hủy lời mời</Button> : <>
-      <Button disabled={mutation.isPending} onClick={() => setAction('accept')}>Chấp nhận</Button>
-      <Button variant="secondary" disabled={mutation.isPending} onClick={() => setAction('reject')}>Từ chối</Button>
+    {organizer ? <IconButton label={"Hủy lời mời"} variant={'danger'} disabled={mutation.isPending} onClick={() => setAction('cancel')}><X aria-hidden="true" /></IconButton> : <>
+      <IconButton label={"Chấp nhận"} variant={'neutral'} disabled={mutation.isPending} onClick={() => setAction('accept')}><Check aria-hidden="true" /></IconButton>
+      <IconButton label={"Từ chối"} variant={'danger'} disabled={mutation.isPending} onClick={() => setAction('reject')}><X aria-hidden="true" /></IconButton>
     </>}
     <ConfirmModal isOpen={!!action} title={action === 'accept' ? 'Chấp nhận vận chuyển?' : action === 'cancel' ? 'Hủy lời mời?' : 'Từ chối lời mời?'}
       description={action === 'accept' ? 'Công ty của bạn nhận vận chuyển chuyến với giá ' + formatCurrencyVnd(i.offeredPrice) + '.' : 'Xác nhận phản hồi lời mời vận chuyển này.'}
@@ -59,7 +61,7 @@ export function TransportInvitationPanel({ scope, trip, selected = false }: { sc
 
 function InvitationForm({ scope, trip, onClose }: { scope: TripScope; trip: TripView; onClose: () => void }) {
   const mutation = useTransportSelectionMutation(scope), attempt = useRef<{ body: string; key: string } | null>(null);
-  const { register, handleSubmit, setError, formState: { errors } } = useForm({ defaultValues: { company: '', price: '', expiry: '' } });
+  const { control, register, handleSubmit, setError, formState: { errors } } = useForm({ defaultValues: { company: '', price: '', expiry: '' } });
   return <TripDialog title="Mời nhà xe trực tiếp" busy={mutation.isPending} onClose={onClose}>
     <form noValidate onSubmit={handleSubmit((v) => {
       if (mutation.isPending) return;
@@ -78,7 +80,7 @@ function InvitationForm({ scope, trip, onClose }: { scope: TripScope; trip: Trip
       <fieldset disabled={mutation.isPending} className="space-y-5 p-5">
         <Input label="Mã công ty nhà xe" required {...register('company', { validate: (v) => isUuid(v) && v.trim().toLowerCase() !== scope.companyId.toLowerCase() || 'Nhập UUID nhà xe khác công ty tổ chức.' })} error={errors.company?.message} />
         <Input label="Giá trọn chuyến (đồng)" required inputMode="numeric" {...register('price', { validate: (v) => /^\d{1,18}$/.test(v.trim()) && BigInt(v.trim()) > 0n || 'Nhập số tiền nguyên dương, tối đa 18 chữ số.' })} error={errors.price?.message} />
-        <Input label="Hạn phản hồi" required type="datetime-local" hint="Giờ Việt Nam (GMT+7)" {...register('expiry', { validate: (v) => !!v && Date.parse(v + '+07:00') > Date.now() || 'Chọn hạn phản hồi trong tương lai.' })} error={errors.expiry?.message} />
+        <Controller name={'expiry'} control={control} rules={{ validate: (v) => !!v && Date.parse(v + '+07:00') > Date.now() || 'Chọn hạn phản hồi trong tương lai.' }} render={({ field }) => <DateTimePicker {...field} label="Hạn phản hồi" required hint="Giờ Việt Nam (GMT+7)" error={errors.expiry?.message} />} />
       </fieldset>
       <footer className="flex flex-wrap justify-between gap-3 border-t border-outline-variant p-5"><Button variant="secondary" disabled={mutation.isPending} onClick={onClose}>Hủy</Button><Button type="submit" loading={mutation.isPending}>Gửi lời mời</Button></footer>
     </form>

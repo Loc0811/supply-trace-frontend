@@ -1,20 +1,21 @@
-import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
-import { useServerPagination } from '@shared/hooks/useServerPagination';
-import { useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { useAuthStore } from '@core/auth/auth.store';
 import { getSessionVersion } from '@core/api/tokens';
+import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
 import { Badge } from '@shared/components/Badge';
 import { Button } from '@shared/components/Button';
 import { ConfirmModal } from '@shared/components/ConfirmModal';
+import { IconButton } from '@shared/components/IconButton';
 import { Input } from '@shared/components/Input';
 import { Select } from '@shared/components/Select';
 import { Table, type TableColumn } from '@shared/components/Table';
-import { useWorkspaceMemberPage } from '../api/workspaceRoles.api';
+import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
+import { useServerPagination } from '@shared/hooks/useServerPagination';
+import { Plus, UserCog, UserMinus } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useWorkspacePeopleMutation } from '../api/useWorkspacePeopleMutation';
 import { workspaceError } from '../api/workspace.errors';
+import { useWorkspaceMemberPage } from '../api/workspaceRoles.api';
 import type { WorkspaceMember } from '../types';
 import { WorkspaceAddMember } from './WorkspaceAddMember';
 import { WorkspaceMemberRoles } from './WorkspaceMemberRoles';
@@ -51,7 +52,7 @@ export function WorkspaceMemberList({ companyId, workspaceId, companyName }: { c
     { key: 'name', title: 'Nhân viên', render: (member) => <span className="font-semibold">{member.full_name}{member.user_id === userId && <span className="ml-2 text-xs font-normal text-on-surface-variant">(Bạn)</span>}</span> },
     { key: 'roles', title: 'Vai trò trong workspace', render: (member) => member.roles.length ? <div className="flex flex-wrap gap-2">{member.roles.map((role) => <Badge key={role.id} variant={role.status === 'ACTIVE' ? 'neutral' : 'warning'}>{role.name}{role.status === 'INACTIVE' ? ' · Ngừng hoạt động' : ''}</Badge>)}</div> : <span className="text-on-surface-variant">Chưa gán vai trò</span> },
     { key: 'status', title: 'Trạng thái', render: (member) => <Badge variant={member.status === 'ACTIVE' ? 'success' : 'neutral'}>{member.status === 'ACTIVE' ? 'Hoạt động' : 'Đã gỡ'}</Badge> },
-    { key: 'actions', title: 'Thao tác', render: (member) => member.status === 'ACTIVE' ? <div className="flex flex-wrap gap-x-4 gap-y-2"><button type="button" disabled={mutation.isPending} onClick={() => setAssigning(member)} className="min-h-10 text-left font-semibold text-link hover:underline">Gán vai trò</button><button type="button" disabled={mutation.isPending} onClick={() => setRemoving(member)} className="min-h-10 text-left font-semibold text-error hover:underline">Gỡ thành viên</button></div> : <span className="text-on-surface-variant">—</span> },
+    { key: 'actions', title: 'Thao tác', render: (member) => member.status === 'ACTIVE' ? <div className="flex flex-wrap gap-1"><IconButton label={"Gán vai trò"} variant={'neutral'} type="button" disabled={mutation.isPending} onClick={() => setAssigning(member)}><UserCog aria-hidden="true" /></IconButton><IconButton label={"Gỡ thành viên"} variant={'danger'} type="button" disabled={mutation.isPending} onClick={() => setRemoving(member)}><UserMinus aria-hidden="true" /></IconButton></div> : <span className="text-on-surface-variant">—</span> },
   ];
   return <section aria-labelledby="workspace-members-title" className="rounded-md border border-outline-variant bg-surface-container-low p-5 sm:p-6">
     <header className="mb-6 flex flex-wrap items-center justify-between gap-4"><h2 id="workspace-members-title" className="text-lg font-bold">Thành viên của {companyName}</h2><div className="flex flex-wrap items-center gap-4"><Link to={`/workspaces/${workspaceId}/roles`} className="text-sm font-bold text-link hover:underline">Vai trò không gian</Link><Button className="min-h-11" disabled={!query.isSuccess || query.isFetching || mutation.isPending} onClick={() => setAdding(true)}><Plus size={18} aria-hidden="true" />Thêm thành viên</Button></div></header>

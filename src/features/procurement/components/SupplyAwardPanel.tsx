@@ -1,19 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
-import { useAuthStore } from '@core/auth/auth.store';
 import { createIdempotencyKey } from '@core/api/idempotency';
-import { getSessionVersion } from '@core/api/tokens';
 import { parseApiError } from '@core/api/problem';
+import { getSessionVersion } from '@core/api/tokens';
+import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
-import { Button, ConfirmModal, FormField, Input, Pagination, Select, Table, type TableColumn } from '@shared/components';
+import { Button, ConfirmModal, DateTimePicker, FormField, Pagination, Select, Table, type TableColumn } from '@shared/components';
 import { controlClassName } from '@shared/components/formStyles';
 import { formatCurrencyVnd, formatDateTime, formatQuantity } from '@shared/utils/format';
+import { useEffect, useRef, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
 import { awardError, useAwardMutation, useSupplyAwards } from '../api/awards.api';
 import { useSupplyBids } from '../api/bids.api';
 import { useSupplyCandidates } from '../api/invitations.api';
-import { BidHistoryDetails } from './BidHistoryDetails';
 import type { AwardAction, OrderScope, RevokeSupplyAward, SupplyAward, SupplyBid, SupplyOrder } from '../types';
+import { BidHistoryDetails } from './BidHistoryDetails';
 
 const modes = [
   { value: 'OPEN_FOR_BIDDING', label: 'Mở lại đấu thầu' },
@@ -48,7 +48,7 @@ export function SupplyAwardPanel({ scope, order, canManage }: { scope: OrderScop
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
-  const { register, watch, handleSubmit, setError, reset, formState: { errors } } = useForm({
+  const { control, register, watch, handleSubmit, setError, reset, formState: { errors } } = useForm({
     defaultValues: { reason: '', reopenMode: 'OPEN_FOR_BIDDING' as RevokeSupplyAward['reopenMode'],
       newBidDeadline: '', newDeliveryDeadline: localTime(order.deliveryDeadline) },
   });
@@ -164,18 +164,16 @@ export function SupplyAwardPanel({ scope, order, canManage }: { scope: OrderScop
           </FormField>
           <Select label="Phương án sau thu hồi" placeholder="" options={modes}
             {...register('reopenMode', { deps: ['newBidDeadline', 'newDeliveryDeadline'] })} />
-          {mode === 'OPEN_FOR_BIDDING' && <Input label="Hạn nhận giá mới" required type="datetime-local"
-            {...register('newBidDeadline', { deps: 'newDeliveryDeadline', validate: (v, data) => data.reopenMode !== 'OPEN_FOR_BIDDING'
-              || !!v && Date.parse(v + '+07:00') > Date.now() || 'Chọn hạn nhận giá trong tương lai.' })} error={errors.newBidDeadline?.message} />}
-          <Input label="Hạn giao hàng" type="datetime-local" required={!!order.deliveryDeadline}
-            {...register('newDeliveryDeadline', { validate: (v, data) => {
+          {mode === 'OPEN_FOR_BIDDING' && <Controller name={'newBidDeadline'} control={control} rules={{ deps: 'newDeliveryDeadline', validate: (v, data) => data.reopenMode !== 'OPEN_FOR_BIDDING'
+              || !!v && Date.parse(v + '+07:00') > Date.now() || 'Chọn hạn nhận giá trong tương lai.' }} render={({ field }) => <DateTimePicker {...field} label="Hạn nhận giá mới" required error={errors.newBidDeadline?.message} />} />}
+          <Controller name={'newDeliveryDeadline'} control={control} rules={{ validate: (v, data) => {
               if (!v) return !order.deliveryDeadline || 'Hãy cập nhật hạn giao hàng.';
               const date = Date.parse(v + '+07:00');
               if (date <= Date.now()) return 'Chọn hạn giao trong tương lai.';
               const bid = data.reopenMode === 'OPEN_FOR_BIDDING' ? data.newBidDeadline ? Date.parse(data.newBidDeadline + '+07:00') : null
                 : data.reopenMode === 'BIDDING_CLOSED' ? order.bidDeadline ? Date.parse(order.bidDeadline) : Date.now() : null;
               return bid == null || date > bid || 'Hạn giao phải sau hạn nhận giá.';
-            } })} error={errors.newDeliveryDeadline?.message} />
+            } }} render={({ field }) => <DateTimePicker {...field} label="Hạn giao hàng" required={!!order.deliveryDeadline} error={errors.newDeliveryDeadline?.message} />} />
           <p className="text-xs text-on-surface-variant">Giờ Việt Nam (GMT+7)</p>
           <Button type="submit" variant="danger" loading={busy}>Xác nhận thu hồi</Button>
         </fieldset>

@@ -34,7 +34,7 @@ export function Table<T>({ caption, columns, dataSource, rowKey, onRow, loading 
   return (
     <div className={className}>
       <div role="region" aria-label={caption} tabIndex={0}
-        className="overflow-x-auto rounded-lg border border-outline-variant bg-white focus-visible:outline-2 focus-visible:outline-offset-2">
+        className="relative overflow-x-auto rounded-lg border border-outline-variant bg-white focus-visible:outline-2 focus-visible:outline-offset-2">
         <table aria-busy={loading} className="w-full border-collapse text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead className="border-b border-outline-variant bg-surface text-on-surface-variant">

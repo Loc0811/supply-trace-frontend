@@ -1,14 +1,14 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { useForm } from 'react-hook-form';
-import { FileUp, Loader2, X } from 'lucide-react';
 import { parseApiError } from '@core/api/problem';
 import { getSessionVersion } from '@core/api/tokens';
 import { uploadCompanyFile } from '@core/api/upload';
-import { useUiStore } from '@core/ui/ui.store';
 import { useAuthStore } from '@core/auth/auth.store';
-import { Button, FormField, Input, Select } from '@shared/components';
+import { useUiStore } from '@core/ui/ui.store';
+import { Button, DatePicker, FormField, Input, Select } from '@shared/components';
 import { controlClassName } from '@shared/components/formStyles';
 import { formatFileSize } from '@shared/utils/format';
+import { FileUp, Loader2, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import { useCertificatePdf, useSaveCertificate } from '../api/certificates.api';
 import { forgetExtraction, useStartExtraction } from '../api/extraction.api';
 import { certificateScopeLabels, type CertificateInput, type CertificatePdf, type CertificateScope, type CertificateView, type ExtractionResult } from '../types';
@@ -240,7 +240,7 @@ export function CertificateForm({ companyId, certificate, initialPdf, onClose, o
   const [replacing, setReplacing] = useState(false);
   const actions = usePdfActions(companyId, certificate?.id);
   const save = useSaveCertificate(companyId);
-  const { register, handleSubmit, getValues, setError, setFocus, setValue, formState: { errors } } = useForm<Fields>({
+  const { control, register, handleSubmit, getValues, setError, setFocus, setValue, formState: { errors } } = useForm<Fields>({
     defaultValues: {
       scope: certificate?.scope ?? (activeScopes.length === 1 ? activeScopes[0] : ''),
       name: previous?.name ?? '', number: previous?.number ?? '', issuer: previous?.issuer ?? '',
@@ -366,10 +366,8 @@ export function CertificateForm({ companyId, certificate, initialPdf, onClose, o
                 {...register('scopeDescription', { setValueAs: trim, required: 'Vui lòng nhập phạm vi áp dụng.' })} />
             </FormField>
             <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
-              <Input type="date" label="Hiệu lực từ" required error={errors.validFrom?.message}
-                {...register('validFrom', { required: 'Vui lòng chọn ngày bắt đầu hiệu lực.', deps: 'validUntil' })} />
-              <Input type="date" label="Đến ngày (nếu có)" error={errors.validUntil?.message}
-                {...register('validUntil', { validate: (end) => !end || end >= getValues('validFrom') || 'Ngày hết hiệu lực không được trước ngày bắt đầu.' })} />
+              <Controller name={'validFrom'} control={control} rules={{ required: 'Vui lòng chọn ngày bắt đầu hiệu lực.', deps: 'validUntil' }} render={({ field }) => <DatePicker {...field} label="Hiệu lực từ" required error={errors.validFrom?.message} />} />
+              <Controller name={'validUntil'} control={control} rules={{ validate: (end) => !end || end >= getValues('validFrom') || 'Ngày hết hiệu lực không được trước ngày bắt đầu.' }} render={({ field }) => <DatePicker {...field} label="Đến ngày (nếu có)" error={errors.validUntil?.message} />} />
             </div>
             <Button type="submit" value="SUBMITTED" className="mt-4 min-h-11 w-full"
               disabled={!certificate && !activeScopes.length}

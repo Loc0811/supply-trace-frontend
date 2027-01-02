@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react';
 import { useAuthStore } from '@core/auth/auth.store';
-import { Button } from '@shared/components/Button';
+import { IconButton } from '@shared/components/IconButton';
 import { PageHeader } from '@shared/components/PageHeader';
 import { Table } from '@shared/components/Table';
 import { formatDateTime } from '@shared/utils/format';
+import { Eye } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useAuditLogs } from '../api/admin.api';
+import { AdminQueryError } from '../components/AdminQueryError';
 import { AuditFilters } from '../components/AuditFilters';
 import { AuditActor, AuditEntity, AuditLogDetails, AuditScope } from '../components/AuditLogDetails';
 import { auditActionLabel } from '../components/auditLabels';
-import { AdminQueryError } from '../components/AdminQueryError';
 import type { AuditFilter, AuditLog } from '../types';
 
 export function AdminAuditLogsPage({ companyScope = false }: { companyScope?: boolean }) {
@@ -33,7 +34,7 @@ function AuditLogs({ companyId, companyScope }: { companyId?: string; companySco
       { key: 'actor', title: 'Người thao tác', className: 'min-w-44 max-w-64 align-top', render: (item) => <AuditActor item={item} /> },
       { key: 'scope', title: 'Phạm vi', className: 'min-w-40 max-w-60 align-top', render: (item) => <AuditScope item={item} companyScope={companyScope} /> },
       { key: 'entity', title: 'Đối tượng', className: 'min-w-44 max-w-64 align-top', render: (item) => <AuditEntity item={item} /> },
-      { key: 'details', title: 'Thao tác', className: 'whitespace-nowrap align-top', render: (item) => <Button variant="secondary" onClick={() => setSelected(item)}>Xem chi tiết</Button> },
+      { key: 'details', title: 'Thao tác', className: "whitespace-nowrap align-top", render: (item) => <IconButton label={"Xem chi tiết"} variant={'neutral'} onClick={() => setSelected(item)}><Eye aria-hidden="true" /></IconButton> },
     ]} />}
     {selected && <AuditLogDetails item={selected} companyScope={companyScope} onClose={() => setSelected(null)} />}
   </div>;

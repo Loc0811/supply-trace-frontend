@@ -1,9 +1,9 @@
-import { useEffect, useId, useState } from 'react';
-import { useForm, type FieldErrors } from 'react-hook-form';
-import { ChevronDown, Search } from 'lucide-react';
 import { useUiStore } from '@core/ui/ui.store';
 import { useWorkspaceList } from '@features/workspaces';
-import { Button, Input, Select } from '@shared/components';
+import { Button, DateTimePicker, Input, Select } from '@shared/components';
+import { ChevronDown, Search } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+import { Controller, useForm, type FieldErrors } from 'react-hook-form';
 import type { AuditFilter } from '../types';
 import { auditActionOptions, auditEntityOptions } from './auditLabels';
 
@@ -14,7 +14,7 @@ const idLabels = { companyId: 'Mã công ty (UUID)', workspaceId: 'Mã không gi
 export function AuditFilters({ companyId, onApply }: { companyId?: string; onApply: (filter: AuditFilter) => void }) {
   const panelId = useId(), [advanced, setAdvanced] = useState(false);
   const workspaces = useWorkspaceList(companyId ?? '');
-  const { register, handleSubmit, reset, setError, setValue, setFocus, watch, formState: { errors } } = useForm<AuditFilter>({ defaultValues: emptyFilter });
+  const { control, register, handleSubmit, reset, setError, setValue, setFocus, watch, formState: { errors } } = useForm<AuditFilter>({ defaultValues: emptyFilter });
   const entityType = watch('entityType') ?? '';
   const entityField = register('entityType');
   const uuidFields = companyId ? ['actorUserId', 'entityId'] as const : ['companyId', 'workspaceId', 'actorUserId', 'entityId'] as const;
@@ -56,10 +56,10 @@ export function AuditFilters({ companyId, onApply }: { companyId?: string; onApp
         {workspaces.isError && <Button variant="secondary" className="mt-2" onClick={() => void workspaces.refetch()}>Tải lại không gian</Button>}
       </div>}
       <div className={companyId ? 'xl:col-span-3' : 'xl:col-span-6'}>
-        <Input label="Từ thời điểm" type="datetime-local" {...register('from', { validate: (value) => !value || Number.isFinite(Date.parse(value)) || 'Thời điểm không hợp lệ.' })} error={errors.from?.message} />
+        <Controller name={'from'} control={control} rules={{ validate: (value) => !value || Number.isFinite(Date.parse(value)) || 'Thời điểm không hợp lệ.' }} render={({ field }) => <DateTimePicker {...field} label="Từ thời điểm" error={errors.from?.message} />} />
       </div>
       <div className={companyId ? 'xl:col-span-3' : 'xl:col-span-6'}>
-        <Input label="Đến thời điểm" type="datetime-local" {...register('to', { validate: (value) => !value || Number.isFinite(Date.parse(value)) || 'Thời điểm không hợp lệ.' })} error={errors.to?.message} />
+        <Controller name={'to'} control={control} rules={{ validate: (value) => !value || Number.isFinite(Date.parse(value)) || 'Thời điểm không hợp lệ.' }} render={({ field }) => <DateTimePicker {...field} label="Đến thời điểm" error={errors.to?.message} />} />
       </div>
     </div>
     <div className="mt-5 flex flex-wrap items-center justify-between gap-3">

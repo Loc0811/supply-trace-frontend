@@ -1,14 +1,15 @@
-import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
-import { useServerPagination } from '@shared/hooks/useServerPagination';
-import { useState } from 'react';
-import { Plus, Search } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@core/auth/auth.store';
-import { Button } from '@shared/components/Button';
 import { Badge } from '@shared/components/Badge';
+import { Button } from '@shared/components/Button';
+import { IconButton } from '@shared/components/IconButton';
 import { Input } from '@shared/components/Input';
 import { Pagination } from '@shared/components/Pagination';
 import { Table, type TableColumn } from '@shared/components/Table';
+import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
+import { useServerPagination } from '@shared/hooks/useServerPagination';
+import { ExternalLink, Plus, Search } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useWorkspaceCompanyName, useWorkspacePage } from '../api/workspace.queries';
 import { WorkspaceForm } from '../components/WorkspaceForm';
 import { WorkspaceQueryError } from '../components/WorkspaceQueryError';
@@ -35,8 +36,8 @@ export function WorkspaceListPage() {
     { key: 'owner', title: 'Công ty chủ quản', className: 'min-w-44', render: (workspace) => <p className="max-w-60 break-words">{workspace.ownerCompanyName}</p> },
     { key: 'relation', title: 'Quan hệ', className: 'whitespace-nowrap', render: (workspace) => workspace.ownerCompanyId === companyId ? 'Sở hữu' : 'Đối tác' },
     { key: 'status', title: 'Trạng thái', className: 'whitespace-nowrap', render: (workspace) => <Badge variant={workspace.status === 'ACTIVE' ? 'success' : 'neutral'}>{workspace.status === 'ACTIVE' ? 'Hoạt động' : workspace.status === 'CLOSING' ? 'Đang đóng' : workspace.status === 'ARCHIVED' ? 'Đã lưu trữ' : 'Chưa xác định'}</Badge> },
-    { key: 'actions', title: 'Thao tác', className: 'min-w-36', render: (workspace) => actor?.workspaces.some((item) => item.id === workspace.id)
-      ? <Link to={`/workspaces/${workspace.id}/overview`} className="inline-flex min-h-11 items-center text-xs font-bold text-link hover:underline">Mở workspace<span className="sr-only"> {workspace.name}</span></Link>
+    { key: 'actions', title: 'Thao tác', className: "", render: (workspace) => actor?.workspaces.some((item) => item.id === workspace.id)
+      ? <IconButton label={"Mở không gian"} variant={'neutral'} to={`/workspaces/${workspace.id}/overview`}><ExternalLink aria-hidden="true" /></IconButton>
       : <span className="text-xs text-on-surface-variant">Chưa được cấp quyền truy cập</span> },
   ];
   return <div>

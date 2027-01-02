@@ -1,12 +1,13 @@
-import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
-import { useServerPagination } from '@shared/hooks/useServerPagination';
-import { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
-import { useAuthStore } from '@core/auth/auth.store';
 import { parseApiError } from '@core/api/problem';
+import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
 import { Button, Input, Pagination, Select, Table, type TableColumn } from '@shared/components';
+import { IconButton } from '@shared/components/IconButton';
+import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
+import { useServerPagination } from '@shared/hooks/useServerPagination';
 import { formatQuantity } from '@shared/utils/format';
+import { Pencil, Plus } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useVehiclePage, vehicleError } from '../api/vehicles.api';
 import { VehicleForm } from '../components/VehicleForm';
 import { vehicleStatuses, type VehicleView } from '../types';
@@ -33,11 +34,8 @@ function VehicleList({ companyId }: { companyId: string }) {
     { key: 'status', title: 'Trạng thái', render: (v) => <span className={'inline-block rounded px-3 py-1 text-xs whitespace-nowrap '
       + (v.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-800' : v.status === 'MAINTENANCE' ? 'bg-primary-container text-link' : 'bg-surface-container-high text-on-surface-variant')}>
       {vehicleStatuses[v.status]}</span> },
-    { key: 'action', title: 'Thao tác', render: (v) => <div className="flex items-center gap-5 whitespace-nowrap text-sm font-semibold text-link">
-      <button type="button" className="min-h-11 hover:underline" aria-label={'Chi tiết ' + v.plateNumber}
-        onClick={() => setDialog({ vehicle: v, readOnly: true })}>Chi tiết</button>
-      {canManage && <button type="button" className="min-h-11 hover:underline" aria-label={'Sửa ' + v.plateNumber}
-        onClick={() => setDialog({ vehicle: v, readOnly: false })}>Sửa</button>}
+    { key: 'action', title: 'Thao tác', render: (v) => <div className="flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-link">
+      {!canManage ? '—' : <IconButton label={"Chỉnh sửa"} variant={'neutral'} type="button" onClick={() => setDialog({ vehicle: v, readOnly: false })}><Pencil aria-hidden="true" /></IconButton>}
     </div> },
   ];
   return <>
