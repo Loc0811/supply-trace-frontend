@@ -18,6 +18,7 @@ export function LocationsPage() {
 }
 
 function CompanyLocations({ companyId }: { companyId: string }) {
+  const canManage = useAuthStore((state) => state.hasCompanyPermission('COMPANY:profile.manage'));
   const [search, setSearch] = useState(''), [status, setStatus] = useState('');
   const q = useDebouncedValue(search.trim());
   const [page, setPage] = useServerPagination({ q, status });
@@ -45,9 +46,9 @@ function CompanyLocations({ companyId }: { companyId: string }) {
         <h1 className="text-3xl font-bold">Địa điểm lấy và giao hàng</h1>
         <p className="mt-3 text-[15px] text-on-surface-variant">Quản lý địa chỉ kho theo công ty và không gian làm việc.</p>
       </div>
-      <Button className="min-h-11 sm:w-[236px]" disabled={saving || !query.isSuccess} onClick={() => setCreating(true)}>
+      {canManage && <Button className="min-h-11 sm:w-[236px]" disabled={saving || !query.isSuccess} onClick={() => setCreating(true)}>
         <Plus size={18} aria-hidden="true" />Thêm địa điểm
-      </Button>
+      </Button>}
     </header>
       <div className="grid items-start gap-5 md:grid-cols-[minmax(0,460fr)_minmax(0,634fr)]">
         <section className="min-w-0 rounded-md border border-outline-variant bg-surface-container-low p-4 sm:p-6 md:sticky md:top-0 md:min-h-[700px]">
@@ -78,13 +79,13 @@ function CompanyLocations({ companyId }: { companyId: string }) {
         <section className="min-w-0 rounded-md border border-outline-variant bg-surface-container-low p-4 sm:p-6 md:min-h-[700px]">
           {selected ? <>
             <h2 className="mb-8 text-lg font-bold wrap-anywhere">{selected.name}</h2>
-            <LocationForm key={selected.id} companyId={companyId} location={selected} onSaved={saved} onSaving={setSaving} />
+            <LocationForm key={selected.id} companyId={companyId} location={selected} readOnly={!canManage} onSaved={saved} onSaving={setSaving} />
           </> : <div className="flex min-h-48 flex-col items-center justify-center gap-4 text-center text-sm text-on-surface-variant md:min-h-[650px]">
             <MapPin size={32} className="text-link" aria-hidden="true" />
             <p>{q || status ? 'Thử tìm theo tên kho hoặc địa chỉ khác.' : 'Thêm địa điểm đầu tiên để quản lý kho lấy và giao hàng.'}</p>
           </div>}
         </section>
       </div>
-    {creating && <LocationForm companyId={companyId} onSaved={saved} onClose={() => setCreating(false)} />}
+    {canManage && creating && <LocationForm companyId={companyId} onSaved={saved} onClose={() => setCreating(false)} />}
   </div>;
 }

@@ -126,6 +126,8 @@ const successMessages = {
 
 export function CertificateReviewPanel({ companyId, item, onClose, onRevise }: Props) {
   const user = useAuthStore((state) => state.actor?.user);
+  const canSubmit = useAuthStore((state) => state.hasCompanyPermission('COMPANY:certificate.submit'));
+  const canApprove = useAuthStore((state) => state.hasCompanyPermission('COMPANY:certificate.approve'));
   const mutation = useCertificateAction(companyId, item.id);
   const [showPublished, setShowPublished] = useState(false);
   const [note, setNote] = useState('');
@@ -222,7 +224,7 @@ export function CertificateReviewPanel({ companyId, item, onClose, onRevise }: P
           <p className="mt-2 whitespace-pre-wrap wrap-anywhere">{item.revocationReason}</p>
         </div> : <>
           {revision.id === latest.id && <div className="mt-auto pt-5">
-            {reviewing ? <>
+            {reviewing ? canApprove ? <>
               <FormField id="certificate-note" label="Ý kiến xét duyệt" error={noteError}>
                 <textarea id="certificate-note" rows={2} maxLength={2000} className={controlClassName} value={note} disabled={busy}
                   aria-invalid={!!noteError} aria-describedby={noteError ? 'certificate-note-error' : undefined}
@@ -232,11 +234,12 @@ export function CertificateReviewPanel({ companyId, item, onClose, onRevise }: P
                 <Button variant="secondary" className={outline} disabled={busy} loading={pending === 'reject'} onClick={() => void act('reject')}>Từ chối</Button>
                 <Button className="min-h-11" disabled={busy} loading={pending === 'approve'} onClick={() => void act('approve')}>Phê duyệt</Button>
               </div>
-            </> : latest.reviewStatus === 'DRAFT'
-              ? <Button className="min-h-11 w-full" loading={pending === 'submit'} onClick={() => void act('submit')}>Gửi duyệt</Button>
-              : <Button variant={published ? 'secondary' : 'primary'} className="min-h-11" onClick={onRevise}>Tạo phiên bản mới</Button>}
+            </> : <p role="status" className="text-sm text-on-surface-variant">Đang chờ người có quyền duyệt chứng nhận xử lý.</p>
+            : latest.reviewStatus === 'DRAFT'
+              ? canSubmit ? <Button className="min-h-11 w-full" loading={pending === 'submit'} onClick={() => void act('submit')}>Gửi duyệt</Button> : null
+              : canSubmit ? <Button variant={published ? 'secondary' : 'primary'} className="min-h-11" onClick={onRevise}>Tạo phiên bản mới</Button> : null}
           </div>}
-          {revision.id === latest.id && <button type="button" className="mt-4 self-end py-1 text-sm font-semibold text-error hover:underline"
+          {revision.id === latest.id && canApprove && <button type="button" className="mt-4 self-end py-1 text-sm font-semibold text-error hover:underline"
             disabled={busy} onClick={() => setRevoking(true)}>Thu hồi chứng nhận</button>}
         </>}
       </section>

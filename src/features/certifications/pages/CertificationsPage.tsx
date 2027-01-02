@@ -30,6 +30,7 @@ export function CertificationsPage() {
 }
 
 function CompanyCertificates({ companyId }: { companyId: string }) {
+  const canSubmit = useAuthStore((state) => state.hasCompanyPermission('COMPANY:certificate.submit'));
   const companyName = useCompanyQuery(companyId).data?.name ?? 'Công ty của bạn';
   const [view, setView] = useState<View | null>(null);
   const [search, setSearch] = useState('');
@@ -101,11 +102,11 @@ function CompanyCertificates({ companyId }: { companyId: string }) {
         <h1 className="text-3xl font-bold">Chứng nhận</h1>
         <p className="mt-3 text-[15px] wrap-anywhere text-on-surface-variant">{companyName} / Quản lý hồ sơ chứng nhận và các phiên bản.</p>
       </div>
-      <Button className="min-h-11 w-full sm:w-[232px]" disabled={forbidden} onClick={() => setView({ step: 'upload' })}>
+      {canSubmit && <Button className="min-h-11 w-full sm:w-[232px]" disabled={forbidden} onClick={() => setView({ step: 'upload' })}>
         <Plus size={16} aria-hidden="true" />Thêm chứng chỉ
-      </Button>
+      </Button>}
     </header>
-    {recovery && query.isSuccess && <aside className="mb-5 flex flex-wrap items-center gap-3 rounded-md border border-outline-variant bg-white p-4 text-sm">
+    {canSubmit && recovery && query.isSuccess && <aside className="mb-5 flex flex-wrap items-center gap-3 rounded-md border border-outline-variant bg-white p-4 text-sm">
       <p className="min-w-40 flex-1 wrap-anywhere">{canResume
         ? `Bạn có tác vụ đọc PDF chưa lưu${original ? ' cho ' + original.latestRevision.name : ''}.`
         : 'Không thể tiếp tục tạo phiên bản cho chứng nhận này.'}</p>

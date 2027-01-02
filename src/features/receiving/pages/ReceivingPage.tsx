@@ -3,7 +3,6 @@ import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
 import { batchStatuses, useWorkspaceBatches, type BatchView } from '@features/batches';
 import { useUnits } from '@features/catalog';
-import { useWorkspaceList } from '@features/workspaces';
 import { Button, Pagination, Table, type TableColumn } from '@shared/components';
 import { IconButton } from '@shared/components/IconButton';
 import { formatDateTime, formatQuantity } from '@shared/utils/format';
@@ -21,19 +20,21 @@ export function ReceivingPage() {
   return companyId && workspaceId ? <Receiving key={companyId + workspaceId} scope={{ companyId, workspaceId }} /> : null;
 }
 function Receiving({ scope }: { scope: ReceivingScope }) {
+  const canViewInventory = useAuthStore((s) => s.hasWorkspacePermission(scope.workspaceId, 'WORKSPACE:inventory.view'));
   const [params, setParams] = useSearchParams(), tab = params.get('tab') ?? 'incoming';
+  const navTabs = [['incoming', 'Chờ nhận'], ['receipts', 'Phiếu nhận'], ...(canViewInventory ? [['inventory', 'Sổ nhập và tổng hợp']] : [])];
   return <><header className="mb-6"><h1 className="text-3xl font-bold">{tab === 'inventory' ? 'Sổ nhập và tổng hợp' : tab === 'receipts' ? 'Phiếu nhận hàng' : 'Tiếp nhận hàng'}</h1><p className="mt-3 text-sm text-on-surface-variant">Dữ liệu trong phạm vi không gian của bạn. Phiếu đã chốt và sổ nhập kho không thể sửa hoặc xóa.</p></header>
-    <nav aria-label="Điều hướng nhận hàng" className="mb-6 flex flex-wrap gap-3">{[['incoming', 'Chờ nhận'], ['receipts', 'Phiếu nhận'], ['inventory', 'Sổ nhập và tổng hợp']].map(([value, label]) => <Button key={value} variant={tab === value ? 'primary' : 'secondary'} aria-pressed={tab === value} onClick={() => { const next = new URLSearchParams(params); next.set('tab', value); setParams(next); }}>{label}</Button>)}</nav>
-    {tab === 'inventory' ? <InventoryLedger scope={scope} /> : tab === 'receipts' ? <Receipts scope={scope} /> : <Incoming scope={scope} />}
+    <nav aria-label="Điều hướng nhận hàng" className="mb-6 flex flex-wrap gap-3">{navTabs.map(([value, label]) => <Button key={value} variant={tab === value ? 'primary' : 'secondary'} aria-pressed={tab === value} onClick={() => { const next = new URLSearchParams(params); next.set('tab', value); setParams(next); }}>{label}</Button>)}</nav>
+    {tab === 'inventory' ? canViewInventory ? <InventoryLedger scope={scope} /> : <p role="status" className="rounded-md border border-outline-variant bg-white p-6 text-sm text-on-surface-variant">Bạn không có quyền xem sổ nhập và tổng hợp kho.</p>
+      : tab === 'receipts' ? <Receipts scope={scope} /> : <Incoming scope={scope} />}
   </>;
 }
 function Incoming({ scope }: { scope: ReceivingScope }) {
   const [page, setPage] = useState(0);
-  const batches = useWorkspaceBatches(scope.companyId, scope.workspaceId, { page, status: ['READY', 'ALLOCATED', 'IN_TRANSIT'] }), units = useUnits(), workspaces = useWorkspaceList(scope.companyId);
-  const distribution = useAuthStore((s) => s.actor?.bundles.includes('DISTRIBUTION'));
-  const canConfirm = distribution && workspaces.data?.some((w) => w.id === scope.workspaceId && w.ownerCompanyId === scope.companyId);
+  const batches = useWorkspaceBatches(scope.companyId, scope.workspaceId, { page, status: ['READY', 'ALLOCATED', 'IN_TRANSIT'] }), units = useUnits();
+  const canConfirm = useAuthStore((s) => s.hasWorkspacePermission(scope.workspaceId, 'WORKSPACE:receipt.confirm'));
   const [selected, setSelected] = useState<BatchView | null>(null);
-  useEffect(() => { const error = batches.error || units.error || workspaces.error; if (error) useUiStore.getState().toastError(receivingError(error)); }, [batches.error, units.error, workspaces.error]);
+  useEffect(() => { const error = batches.error || units.error; if (error) useUiStore.getState().toastError(receivingError(error)); }, [batches.error, units.error]);
   const columns: TableColumn<BatchView>[] = [
     { key: 'code', title: 'Mã lô', render: (b) => b.code },
     { key: 'supplier', title: 'Nhà cung cấp', render: (b) => <span className="wrap-anywhere">{b.supplierCompanyId}</span> },

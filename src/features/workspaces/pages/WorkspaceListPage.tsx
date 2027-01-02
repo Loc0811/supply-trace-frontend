@@ -30,7 +30,8 @@ export function WorkspaceListPage() {
   const query = useWorkspacePage(companyId, { q, relation: relation === 'all' ? undefined : relation, page });
   const items = query.data?.content ?? [], filtered = items, total = query.data?.totalElements ?? 0;
   const totalPages = query.data?.totalPages ?? 0, currentPage = page;
-  const canCreate = actor?.bundles.includes('DISTRIBUTION');
+  const canCreate = useAuthStore((state) => state.hasCompanyPermission('COMPANY:workspace.create'));
+  const canJoin = useAuthStore((state) => state.hasCompanyPermission('COMPANY:workspace.join'));
   const columns: TableColumn<Workspace>[] = [
     { key: 'name', title: 'Workspace', className: 'min-w-60', render: (workspace) => <div className="max-w-96 py-2"><p className="break-words text-[15px] font-bold">{workspace.name}</p><p className="mt-2 line-clamp-2 break-words text-xs text-on-surface-variant">{workspace.description || 'Chưa có mô tả'}</p></div> },
     { key: 'owner', title: 'Công ty chủ quản', className: 'min-w-44', render: (workspace) => <p className="max-w-60 break-words">{workspace.ownerCompanyName}</p> },
@@ -44,7 +45,7 @@ export function WorkspaceListPage() {
     <header className="mb-6 flex flex-wrap items-center justify-between gap-5">
       <div className="min-w-0"><h1 className="text-3xl font-bold">Không gian làm việc</h1><p className="mt-3 text-[15px] text-on-surface-variant">Các workspace công ty {companyName} đang sở hữu hoặc tham gia.</p></div>
       <div className="flex max-w-full flex-wrap gap-3">
-        <Link to="/home/workspaces/find" className="inline-flex min-h-11 items-center justify-center rounded-md border border-outline-strong bg-surface-container-low px-5 text-sm font-bold hover:bg-surface">Tham gia không gian</Link>
+        {canJoin && <Link to="/home/workspaces/find" className="inline-flex min-h-11 items-center justify-center rounded-md border border-outline-strong bg-surface-container-low px-5 text-sm font-bold hover:bg-surface">Tham gia không gian</Link>}
         {canCreate && <Button className="min-h-11" onClick={() => setCreating(true)}><Plus size={18} aria-hidden="true" />Tạo không gian mới</Button>}
       </div>
     </header>

@@ -25,7 +25,7 @@ export function useCompanyRoleMutation(companyId: string) {
     },
     onSettled: async (data, _error, action, version) => {
       if (version !== getSessionVersion() || data?.current === false) return;
-      const keys = action.type === 'permissions' || action.type === 'assign'
+      const keys = ['update', 'permissions', 'assign'].includes(action.type)
         ? [['company', companyId], AUTH_ME_QUERY_KEY] : [roleKeys.list(companyId)];
       await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     },

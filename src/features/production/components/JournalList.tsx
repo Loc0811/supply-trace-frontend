@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { parseApiError } from '@core/api/problem';
+import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
 import { Button, LoadingSpinner, Pagination } from '@shared/components';
 import { useActivityTypes } from '../api/activityTypes.api';
@@ -19,6 +20,7 @@ interface Props {
 const shortDate = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit' });
 
 export function JournalList({ companyId, cycle, locationName, renderHeader }: Props) {
+  const canSubmitJournal = useAuthStore((state) => state.hasCompanyPermission('COMPANY:journal.submit'));
   const [page, setPage] = useState(0);
   const [selectedId, setSelectedId] = useState<string>();
   const [form, setForm] = useState<'new' | JournalView | null>(null);
@@ -54,9 +56,9 @@ export function JournalList({ companyId, cycle, locationName, renderHeader }: Pr
   }
 
   return <>
-    {renderHeader(<Button className="min-h-11 w-full sm:w-60" disabled={!types.data} onClick={() => setForm('new')}>
+    {renderHeader(canSubmitJournal ? <Button className="min-h-11 w-full sm:w-60" disabled={!types.data} onClick={() => setForm('new')}>
       <Plus size={16} aria-hidden="true" />Ghi nhật ký
-    </Button>)}
+    </Button> : null)}
     {error && <div className="mb-4 text-sm text-on-surface-variant">
       {forbidden ? 'Bạn không có quyền xem mục này.' : <Button variant="secondary" onClick={() => {
         if (journals.error) void journals.refetch();

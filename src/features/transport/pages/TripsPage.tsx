@@ -23,7 +23,7 @@ export function TripsPage() {
     : <TripList key={companyId + ':' + (workspaceId ?? 'ops')} scope={scope} onOpen={open} />;
 }
 function TripList({ scope, onOpen }: { scope: TripScope; onOpen: (id: string) => void }) {
-  const canOrganize = useAuthStore((s) => !!s.actor?.bundles.some((b) => b === 'SUPPLY' || b === 'DISTRIBUTION'));
+  const canOrganize = useAuthStore((s) => s.hasAnyCompanyPermission(['COMPANY:supply_trip.manage', 'COMPANY:pickup_trip.manage']));
   const [creating, setCreating] = useState(false);
   const [search, setSearch] = useState(''), [status, setStatus] = useState(''), [method, setMethod] = useState('');
   const q = useDebouncedValue(search.trim());

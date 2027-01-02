@@ -22,6 +22,7 @@ export function SupplierBatchesPage() {
 }
 
 function BatchList({ companyId }: { companyId: string }) {
+  const canManageBatch = useAuthStore((s) => s.hasCompanyPermission('COMPANY:batch.manage'));
   const [params, setParams] = useSearchParams();
   const products = useProducts(supplierProducts(companyId), null);
   const units = useUnits();
@@ -61,7 +62,7 @@ function BatchList({ companyId }: { companyId: string }) {
     { key: 'quantity', title: 'Số lượng chuẩn bị', render: (b) => formatQuantity(b.preparedQuantity, byUnit.get(b.unitId)?.code) },
     { key: 'status', title: 'Trạng thái', render: (b) => <BatchStatus status={b.status} /> },
     { key: 'certificates', title: 'Chứng nhận', render: (b) => b.certificateRevisionIds.length + ' bản' },
-    { key: 'action', title: 'Thao tác', render: (b) => <IconButton label={b.status === 'PREPARING' ? 'Chuẩn bị lô' : 'Xem chi tiết'} variant={'neutral'} onClick={() => update('batch', b.id, false)}>{b.status === 'PREPARING' ? <Pencil aria-hidden="true" /> : <Eye aria-hidden="true" />}</IconButton> },
+    { key: 'action', title: 'Thao tác', render: (b) => <IconButton label={canManageBatch && b.status === 'PREPARING' ? 'Chuẩn bị lô' : 'Xem chi tiết'} variant={'neutral'} onClick={() => update('batch', b.id, false)}>{canManageBatch && b.status === 'PREPARING' ? <Pencil aria-hidden="true" /> : <Eye aria-hidden="true" />}</IconButton> },
   ];
   return <>
     <header className="mb-8">
@@ -86,13 +87,13 @@ function BatchList({ companyId }: { companyId: string }) {
     {(products.isError || units.isError) && <Button className="mt-4" variant="secondary" onClick={() => { void products.refetch(); void units.refetch(); }}>
       Tải lại tên sản phẩm và đơn vị
     </Button>}
-    {batchId && <BatchDialog key={batchId} companyId={companyId} batchId={batchId} workspaceId={params.get('workspace') ?? undefined} onClose={() => update('batch', '')}
+    {batchId && <BatchDialog key={batchId} companyId={companyId} batchId={batchId} canManage={canManageBatch} workspaceId={params.get('workspace') ?? undefined} onClose={() => update('batch', '')}
       productName={(id) => byId.get(id)?.name} unit={(id) => byUnit.get(id)} />}
   </>;
 }
 
-function BatchDialog({ companyId, batchId, onClose, productName, unit, workspaceId }: {
-  companyId: string; batchId: string; onClose: () => void;
+function BatchDialog({ companyId, batchId, canManage, onClose, productName, unit, workspaceId }: {
+  companyId: string; batchId: string; canManage: boolean; onClose: () => void;
   workspaceId?: string;
   productName: (id: string) => string | undefined; unit: (id: string) => { code: string; allowsFraction: boolean } | undefined;
 }) {
@@ -136,9 +137,9 @@ function BatchDialog({ companyId, batchId, onClose, productName, unit, workspace
             {batch.cancelledAt && <div><dt className="text-on-surface-variant">Hủy lúc</dt><dd className="mt-2">{formatDateTime(batch.cancelledAt)}</dd></div>}
           </dl>
           <BatchPreparationForm key={batch.id} companyId={companyId} batch={batch} unit={unit(batch.unitId)} onBusyChange={setBusy}
-            onDirtyChange={setDirty} disabled={busy} />
+            onDirtyChange={setDirty} disabled={busy} readOnly={!canManage} />
           <BatchReadiness companyId={companyId} batch={batch} unit={unit(batch.unitId)} order={order}
-            disabled={busy} dirty={dirty} onBusyChange={setBusy} />
+            disabled={busy} dirty={dirty} readOnly={!canManage} onBusyChange={setBusy} />
         </>}
       {query.isError && ![403, 404].includes(parseApiError(query.error).status) &&
         <Button variant="secondary" onClick={() => void query.refetch()}>Tải lại lô</Button>}

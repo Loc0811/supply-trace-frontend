@@ -1,7 +1,5 @@
 import { useAuthStore } from '@core/auth/auth.store';
-import { useUiStore } from '@core/ui/ui.store';
-import { useWorkspaceList } from '@features/workspaces';
-import { Button, DatePicker, Input, LoadingSpinner, Pagination, Select, Table, type TableColumn } from '@shared/components';
+import { Button, DatePicker, Input, Pagination, Select, Table, type TableColumn } from '@shared/components';
 import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
 import { formatQuantity } from '@shared/utils/format';
 import { readPage } from '@shared/utils/listQuery';
@@ -25,18 +23,10 @@ const options = (all: string, values: Record<string, string>) => [
 export function SupplyOrdersPage() {
   const { workspaceId } = useParams();
   const companyId = useAuthStore((state) => state.actor?.company?.companyId);
-  const hasDistribution = useAuthStore((state) => !!state.actor?.bundles.includes('DISTRIBUTION'));
-  const workspaces = useWorkspaceList(hasDistribution && companyId ? companyId : '');
-  const canManage = hasDistribution && workspaces.isSuccess && workspaces.data.some((item) =>
-    item.id === workspaceId && item.ownerCompanyId === companyId);
+  const canManage = useAuthStore((state) => Boolean(workspaceId && state.hasWorkspacePermission(workspaceId, 'WORKSPACE:order.manage')));
   const [params, setParams] = useSearchParams();
   const orderId = params.get('order');
-  const createRequested = hasDistribution && params.has('create') && !orderId;
-  const creating = canManage && createRequested;
-
-  useEffect(() => {
-    if (workspaces.error) useUiStore.getState().toastError('Không tải được thông tin không gian.');
-  }, [workspaces.error]);
+  const creating = canManage && params.has('create') && !orderId;
 
   useEffect(() => {
     document.getElementById('main-content')?.scrollTo({ top: 0 });
@@ -52,18 +42,10 @@ export function SupplyOrdersPage() {
     else next.delete('order');
     setParams(next, { replace: true });
   }
-  if (createRequested && workspaces.isPending) {
-    return <LoadingSpinner label="Đang tải thông tin không gian..." />;
-  }
   if (creating) return <SupplyOrderForm key={key} scope={scope} onClose={() => finish()} onSaved={finish} />;
-  return <>
-    {workspaces.isError && <Button className="mb-4" variant="secondary" onClick={() => void workspaces.refetch()}>
-      Tải lại thông tin không gian
-    </Button>}
-    {orderId
-      ? <OrderDetails key={`${key}:${orderId}`} scope={scope} orderId={orderId} canManage={canManage} onBack={() => finish()} />
-      : <OrderList key={key} scope={scope} canManage={canManage} />}
-  </>;
+  return orderId
+    ? <OrderDetails key={`${key}:${orderId}`} scope={scope} orderId={orderId} canManage={canManage} onBack={() => finish()} />
+    : <OrderList key={key} scope={scope} canManage={canManage} />;
 }
 
 function OrderList({ scope, canManage }: { scope: OrderScope; canManage: boolean }) {

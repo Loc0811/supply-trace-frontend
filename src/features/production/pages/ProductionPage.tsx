@@ -52,6 +52,7 @@ export function ProductionPage({ view = 'cycles' }: { view?: 'cycles' | 'activit
 }
 
 function CompanyCycles({ companyId }: { companyId: string }) {
+  const canManageCycle = useAuthStore((state) => state.hasCompanyPermission('COMPANY:cycle.manage'));
   const companyName = useCompanyQuery(companyId).data?.name ?? 'Công ty của bạn';
   const products = useProducts(supplierProducts(companyId), null);
   const locations = useLocations(companyId);
@@ -153,8 +154,8 @@ function CompanyCycles({ companyId }: { companyId: string }) {
       if (locations.isError) void locations.refetch();
     }}>Tải lại danh mục</Button>}
     {selected && detail.isSuccess ? <>
-      {renderHeader(<Button className="min-h-11 w-full sm:w-60" disabled={!ready}
-        onClick={() => setForm(selected)}>Chỉnh sửa chu kỳ</Button>)}
+      {renderHeader(canManageCycle ? <Button className="min-h-11 w-full sm:w-60" disabled={!ready}
+        onClick={() => setForm(selected)}>Chỉnh sửa chu kỳ</Button> : null)}
       <div className="grid gap-6 md:grid-cols-2">
         <InfoCard title="Sản phẩm và vùng sản xuất" rows={[
           ['Sản phẩm cung cấp', product ? `${product.code} • ${product.name}` : '—'],
@@ -171,9 +172,9 @@ function CompanyCycles({ companyId }: { companyId: string }) {
           <h1 className="text-3xl font-bold">Chu kỳ sản xuất</h1>
           <p className="mt-3 text-[15px] wrap-anywhere text-on-surface-variant">{companyName} / Quản lý các chu kỳ sản xuất của công ty.</p>
         </div>
-        <Button className="min-h-11 w-full sm:w-[218px]" disabled={!ready} onClick={() => setForm('create')}>
+        {canManageCycle && <Button className="min-h-11 w-full sm:w-[218px]" disabled={!ready} onClick={() => setForm('create')}>
           <Plus size={16} aria-hidden="true" />Tạo chu kỳ
-        </Button>
+        </Button>}
       </header>
       <section className="flex flex-col overflow-hidden rounded-md border border-outline-variant bg-white lg:min-h-[min(699px,calc(100dvh-240px))]">
         <div className="grid items-end gap-5 p-4 sm:p-6 md:grid-cols-[minmax(0,499fr)_minmax(0,288fr)_minmax(0,240fr)]">

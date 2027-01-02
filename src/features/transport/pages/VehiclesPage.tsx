@@ -1,7 +1,7 @@
 import { parseApiError } from '@core/api/problem';
 import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
-import { Button, Input, Pagination, Select, Table, type TableColumn } from '@shared/components';
+import { Button, Input, MediaThumbnail, Pagination, Select, Table, type TableColumn } from '@shared/components';
 import { IconButton } from '@shared/components/IconButton';
 import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
 import { useServerPagination } from '@shared/hooks/useServerPagination';
@@ -18,9 +18,11 @@ export function VehiclesPage() {
 }
 
 function VehicleList({ companyId }: { companyId: string }) {
+  const hasManagePerm = useAuthStore((s) => s.hasCompanyPermission('COMPANY:vehicle.manage'));
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
-  const [canManage, setCanManage] = useState(true);
+  const [forbiddenManage, setForbiddenManage] = useState(false);
+  const canManage = hasManagePerm && !forbiddenManage;
   const [dialog, setDialog] = useState<{ vehicle?: VehicleView; readOnly: boolean } | null>(null);
   const q = useDebouncedValue(search.trim());
   const [page, setPage] = useServerPagination({ q, status });
@@ -29,6 +31,7 @@ function VehicleList({ companyId }: { companyId: string }) {
   const forbidden = query.error && parseApiError(query.error).status === 403;
   useEffect(() => { if (query.error) useUiStore.getState().toastError(vehicleError(query.error)); }, [query.error]);
   const columns: TableColumn<VehicleView>[] = [
+    { key: 'image', title: 'Ảnh', className: 'w-20', render: (v) => <MediaThumbnail src={v.imageUrl} alt={`Phương tiện ${v.plateNumber}`} fallbackIcon="vehicle" /> },
     { key: 'plate', title: 'Biển số', className: 'min-w-40', render: (v) => <strong className="wrap-anywhere">{v.plateNumber}</strong> },
     { key: 'capacity', title: 'Tải trọng tối đa', render: (v) => v.capacityKg == null ? 'Chưa cập nhật' : formatQuantity(v.capacityKg, 'kg') },
     { key: 'status', title: 'Trạng thái', render: (v) => <span className={'inline-block rounded px-3 py-1 text-xs whitespace-nowrap '
@@ -66,7 +69,7 @@ function VehicleList({ companyId }: { companyId: string }) {
     </section>
     {!canManage && <p className="mt-4 text-sm text-on-surface-variant">Bạn có thể xem thông tin nhưng chưa có quyền chỉnh sửa phương tiện.</p>}
     {dialog && <VehicleForm companyId={companyId} vehicle={dialog.vehicle} readOnly={dialog.readOnly || !canManage}
-      onClose={() => setDialog(null)} onForbidden={() => setCanManage(false)} onSaved={() => {
+      onClose={() => setDialog(null)} onForbidden={() => setForbiddenManage(true)} onSaved={() => {
         setDialog(null);
         if (!dialog.vehicle) { setSearch(''); setStatus(''); setPage(0); }
       }} />}

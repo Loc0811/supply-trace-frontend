@@ -17,6 +17,8 @@ export function WorkspaceOverviewPage() {
   const [params, setParams] = useSearchParams();
   const tabId = useId();
   const actor = useAuthStore((state) => state.actor);
+  const canManageSettings = useAuthStore((state) => state.hasWorkspacePermission(workspaceId, 'WORKSPACE:settings.manage'));
+  const canManageMembers = useAuthStore((state) => state.hasCompanyPermission('COMPANY:workspace.join'));
   const companyId = actor?.company?.companyId ?? '';
   const companyName = useWorkspaceCompanyName(companyId);
   const query = useWorkspaceList(companyId);
@@ -26,14 +28,16 @@ export function WorkspaceOverviewPage() {
   const workspace = query.data.find((item) => item.id === workspaceId);
   if (!workspace) return <div><p role="status" className="mb-4 text-sm text-on-surface-variant">Không gian không còn trong danh sách công ty đang tham gia.</p><Link to="/home/workspaces" className="text-sm font-bold text-link hover:underline">Quay lại danh sách không gian</Link></div>;
   const isOwner = workspace.ownerCompanyId === companyId;
-  const canManage = isOwner && Boolean(actor?.bundles.includes('DISTRIBUTION'));
+  const canManage = isOwner && Boolean(actor?.bundles.includes('DISTRIBUTION')) && canManageSettings;
   const tab = params.get('tab') === 'partners' ? 'partners' : 'members';
   const changeTab = (nextTab: 'members' | 'partners') => {
     const next = new URLSearchParams(params);
     next.set('tab', nextTab);
     setParams(next, { replace: true });
   };
-  const members = <WorkspaceMemberList key={companyId + ':' + workspaceId} companyId={companyId} workspaceId={workspaceId} companyName={companyName} />;
+  const members = canManageMembers
+    ? <WorkspaceMemberList key={companyId + ':' + workspaceId} companyId={companyId} workspaceId={workspaceId} companyName={companyName} />
+    : <p role="status" className="rounded-md border border-outline-variant bg-surface-container-low p-6 text-sm text-on-surface-variant">Bạn cần quyền Gia nhập và quản lý nhân sự không gian để quản lý thành viên của công ty tại đây.</p>;
   return <div>
     <Link to="/home/workspaces" className="inline-flex min-h-11 items-center text-sm font-bold text-link hover:underline">Quay lại danh sách không gian</Link>
     <section aria-labelledby="workspace-heading" className="mt-5 rounded-md border border-outline-variant bg-surface-container-low p-6 sm:p-8">
@@ -70,7 +74,7 @@ export function WorkspaceOverviewPage() {
         {tabs.map((item) => <div key={item.key} role="tabpanel" id={tabId + '-panel-' + item.key} aria-labelledby={tabId + '-tab-' + item.key} hidden={tab !== item.key}>
           {tab === item.key && (item.key === 'members' ? members : canManage
             ? <WorkspacePartnerList key={workspaceId} workspace={workspace} companyId={companyId} />
-            : <p role="status" className="text-sm text-on-surface-variant">Công ty cần bật gói Phân phối để quản lý đối tác trong không gian.</p>)}
+            : <p role="status" className="rounded-md border border-outline-variant bg-surface-container-low p-6 text-sm text-on-surface-variant">Bạn cần quyền Quản lý thiết lập không gian và gói Phân phối để quản lý đối tác trong không gian.</p>)}
         </div>)}
       </> : members}
     </div>

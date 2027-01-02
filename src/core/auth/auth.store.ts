@@ -25,6 +25,10 @@ interface AuthState {
   hasBundle: (bundle: BundleCode) => boolean;
   hasAnyBundle: (bundles: BundleCode[]) => boolean;
   hasSystemRole: (role: string) => boolean;
+  hasCompanyPermission: (code: string) => boolean;
+  hasAnyCompanyPermission: (codes: string[]) => boolean;
+  hasWorkspacePermission: (workspaceId: string, code: string) => boolean;
+  hasAnyWorkspacePermission: (workspaceId: string, codes: string[]) => boolean;
 }
 
 const initialAccess = typeof window !== 'undefined' ? getAccessToken() : null;
@@ -68,6 +72,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   hasSystemRole: (role) => get().actor?.systemRoles.includes(role) ?? false,
+
+  hasCompanyPermission: (code) =>
+    get().actor?.companyPermissions?.includes(code) ?? false,
+
+  hasAnyCompanyPermission: (codes) => {
+    const owned = get().actor?.companyPermissions ?? [];
+    return codes.some((code) => owned.includes(code));
+  },
+
+  hasWorkspacePermission: (workspaceId, code) =>
+    get().actor?.workspaces.find((w) => w.id === workspaceId)?.permissions?.includes(code) ?? false,
+
+  hasAnyWorkspacePermission: (workspaceId, codes) => {
+    const owned = get().actor?.workspaces.find((w) => w.id === workspaceId)?.permissions ?? [];
+    return codes.some((code) => owned.includes(code));
+  },
 }));
 
 if (typeof window !== 'undefined') {

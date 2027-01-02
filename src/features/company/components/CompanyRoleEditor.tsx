@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { getSessionVersion } from '@core/api/tokens';
 import { parseApiError } from '@core/api/problem';
@@ -31,6 +31,12 @@ export function CompanyRoleEditor({ companyId, role, onSaved, onCancel, onSaving
   const form = useForm<{ name: string; status: CompanyRole['status'] }>({ defaultValues: { name: role?.name ?? '', status: role?.status ?? 'ACTIVE' }, mode: 'onTouched' });
   const { register, formState: { errors, isSubmitting } } = form;
   const readOnly = Boolean(role?.systemDefault);
+  useEffect(() => {
+    if (readOnly) {
+      setPermissions(role?.permissions ?? []);
+      persisted.current = role;
+    }
+  }, [readOnly, role]);
   const reset = () => {
     form.reset({ name: persisted.current?.name ?? '', status: persisted.current?.status ?? 'ACTIVE' });
     setPermissions(persisted.current?.permissions ?? []);
@@ -88,7 +94,7 @@ export function CompanyRoleEditor({ companyId, role, onSaved, onCancel, onSaving
   });
   return <section aria-labelledby="role-editor-title" className="min-w-0 rounded-md border border-outline-variant bg-surface-container-low p-5 sm:p-6">
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><h2 id="role-editor-title" className="text-xl font-bold">Thông tin vai trò</h2><Badge variant={readOnly ? 'warning' : 'neutral'}>{readOnly ? 'Mặc định hệ thống' : persisted.current ? 'Vai trò công ty' : 'Tạo mới'}</Badge></div>
-    {readOnly && <p role="status" className="mb-5 text-sm leading-6 text-on-surface-variant">Vai trò Chủ sở hữu mặc định chỉ được xem, không thể sửa quyền hoặc ngừng hoạt động.</p>}
+    {readOnly && <p role="status" className="mb-5 text-sm leading-6 text-on-surface-variant">Vai trò Chủ sở hữu mặc định tự động có toàn bộ quyền công ty thuộc các gói chức năng đang bật; chỉ được xem, không thể sửa quyền hoặc ngừng hoạt động.</p>}
     <form onSubmit={submit} noValidate aria-busy={isSubmitting}>
       <fieldset disabled={readOnly || isSubmitting} className="grid min-w-0 gap-5 sm:grid-cols-[minmax(0,1fr)_200px]">
         <Input {...register('name', { setValueAs: (value: string) => value.trim(), required: 'Vui lòng nhập tên vai trò.', maxLength: { value: 150, message: 'Tên vai trò tối đa 150 ký tự.' } })} label="Tên vai trò" placeholder="Nhập tên vai trò" required error={errors.name?.message} />

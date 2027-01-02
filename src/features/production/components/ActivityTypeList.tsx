@@ -1,5 +1,6 @@
 import { parseApiError } from '@core/api/problem';
 import { getSessionVersion } from '@core/api/tokens';
+import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
 import { useCompanyQuery } from '@features/company';
 import { Button, ConfirmModal, IconButton, Input, LoadingSpinner } from '@shared/components';
@@ -11,6 +12,7 @@ import type { ActivityField } from '../types';
 import { ActivitySchemaEditor, ActivityVersionHistory } from './ActivitySchemaEditor';
 
 export function ActivityTypeList({ companyId }: { companyId: string }) {
+  const canManage = useAuthStore((state) => state.hasCompanyPermission('COMPANY:cycle.manage'));
   const companyName = useCompanyQuery(companyId).data?.name ?? 'Công ty của bạn';
   const types = useActivityTypes(companyId);
   const [search, setSearch] = useState('');
@@ -131,10 +133,10 @@ export function ActivityTypeList({ companyId }: { companyId: string }) {
         <h1 className="text-3xl font-bold">Mẫu hoạt động</h1>
         <p className="mt-3 text-[15px] wrap-anywhere text-on-surface-variant">{companyName} / Biểu mẫu dùng khi ghi nhật ký sản xuất.</p>
       </div>
-      <Button className="min-h-11 w-full sm:w-[245px]" disabled={busy || !types.data || selectedId === 'new'}
+      {canManage && <Button className="min-h-11 w-full sm:w-[245px]" disabled={busy || !types.data || selectedId === 'new'}
         onClick={() => dirty ? setSwitchTo('new') : select('new')}>
         <Plus size={16} aria-hidden="true" />Tạo loại hoạt động
-      </Button>
+      </Button>}
     </header>
     {types.isPending ? <LoadingSpinner /> : types.isError && !types.data ? <div className="text-sm text-on-surface-variant">
       {forbidden ? 'Bạn không có quyền xem mục này.' : <Button variant="secondary" onClick={() => void types.refetch()}>Thử lại</Button>}
@@ -165,18 +167,18 @@ export function ActivityTypeList({ companyId }: { companyId: string }) {
                     {!active ? 'Ngừng sử dụng' : latest ? `Phiên bản ${String(latest.versionNumber).padStart(2, '0')}` : versions.isSuccess ? 'Chưa có phiên bản' : '…'}
                   </span>
                   <IconButton label="Xem lịch sử phiên bản" disabled={!latest || busy} onClick={() => setHistory(true)}><History aria-hidden="true" /></IconButton>
-                  <IconButton label={statusAction} variant={active ? 'danger' : 'primary'} disabled={busy || dirty}
-                    onClick={() => setConfirmStatus(true)}><Power aria-hidden="true" /></IconButton>
+                  {canManage && <IconButton label={statusAction} variant={active ? 'danger' : 'primary'} disabled={busy || dirty}
+                    onClick={() => setConfirmStatus(true)}><Power aria-hidden="true" /></IconButton>}
                 </>}
               </div>
               <div className="mt-6 grid gap-4 px-4 sm:px-6 sm:grid-cols-[1fr_2fr]">
                 <Input label="Mã hoạt động" maxLength={80} required={!selected} value={selected?.code ?? code}
                   disabled={busy || !!selected} className="disabled:bg-surface-container-high"
                   onChange={(e) => setCode(e.target.value)} error={errors.code} />
-                <Input label="Tên hoạt động" maxLength={150} required={!selected} value={currentName} disabled={busy}
+                <Input label="Tên hoạt động" maxLength={150} required={!selected} value={currentName} disabled={busy || !canManage}
                   onChange={(e) => setName(e.target.value)} error={errors.name} />
               </div>
-              {!selected && <div className="mt-8 flex flex-wrap justify-end gap-3 px-4 sm:px-6">
+              {!selected && canManage && <div className="mt-8 flex flex-wrap justify-end gap-3 px-4 sm:px-6">
                 <Button variant="secondary" disabled={busy} onClick={() => select()}>Hủy</Button>
                 <Button type="submit" loading={busy}>Tạo và thiết lập mẫu</Button>
               </div>}
@@ -185,7 +187,7 @@ export function ActivityTypeList({ companyId }: { companyId: string }) {
               {forbidden ? 'Bạn không có quyền xem mục này.' : <Button variant="secondary" onClick={() => void versions.refetch()}>Thử lại</Button>}
             </div> : <ActivitySchemaEditor key={selected.id} activity={selected}
               fields={draft ?? latest?.fieldSchema.fields ?? []} onChange={setDraft}
-              saveVersion={publish} renamed={renamed} busy={busy} />)}
+              saveVersion={publish} renamed={renamed} busy={busy} readOnly={!canManage} />)}
           </>}
       </section>
     </div>}

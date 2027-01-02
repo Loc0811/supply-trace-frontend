@@ -29,6 +29,9 @@ const successMessages: Record<OwnershipAction['type'], string> = {
 
 export function CompanyProfilePage() {
   const actor = useAuthStore((state) => state.actor);
+  const canManageProfile = useAuthStore((state) => state.hasCompanyPermission('COMPANY:profile.manage'));
+  const canManageBundles = useAuthStore((state) => state.hasCompanyPermission('COMPANY:bundle.manage'));
+  const canManageMembers = useAuthStore((state) => state.hasCompanyPermission('COMPANY:member.manage'));
   const companyId = actor?.company?.companyId ?? '';
   const query = useCompanyQuery(companyId);
   const [editing, setEditing] = useState(false);
@@ -91,18 +94,18 @@ export function CompanyProfilePage() {
       <div className="min-w-0 flex-1 basis-60"><h2 className="break-words text-2xl font-bold">{company.name}</h2><p className="mt-3 break-all text-sm text-on-surface-variant">MST: {company.taxCode || 'Chưa cập nhật'}</p><p className="mt-2 break-all text-xs text-on-surface-variant">Mã công ty: {company.id}</p></div>
       <div className="flex flex-wrap items-center gap-3"><CompanyStatus status={company.status} />{actor?.company?.owner && <Badge variant="warning">Chủ sở hữu</Badge>}</div>
       <div className="ml-auto flex max-w-full flex-wrap items-start gap-3">
-        <IconButton label={"Chỉnh sửa thông tin công ty"} variant="neutral" onClick={() => setEditing(true)}><Pencil aria-hidden="true" /></IconButton>
+        {(canManageProfile || canManageBundles) && <IconButton label={"Chỉnh sửa thông tin công ty"} variant="neutral" onClick={() => setEditing(true)}><Pencil aria-hidden="true" /></IconButton>}
         <IconButton label={"Lịch sử chuyển quyền sở hữu"} variant="neutral" aria-haspopup="dialog" aria-expanded={historyOpen} onClick={() => setHistoryOpen(true)}><History aria-hidden="true" /></IconButton>
         <LeaveCompanyButton key={`${companyId}-leave`} companyId={companyId} companyName={company.name} />
       </div>
     </section>
     <OwnershipTransferPanel pending={pending} userId={userId} busy={ownershipBusy} onAction={resolve} />
-    <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    {canManageMembers ? <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <MemberList key={`${companyId}-members`} companyId={companyId} ownerUserId={company.ownerUserId} companyStatus={company.status} pendingTransfer={pending} ownershipBusy={ownershipBusy} onTransferOwnership={propose} />
       <JoinRequestList key={`${companyId}-requests`} companyId={companyId} />
-    </div>
+    </div> : <section className="rounded-md border border-outline-variant bg-surface-container-low p-6 text-sm text-on-surface-variant">Bạn không có quyền quản lý nhân viên và yêu cầu gia nhập công ty.</section>}
     {historyOpen && <OwnershipHistoryDialog query={transfers} busy={mutation.isPending} onClose={() => setHistoryOpen(false)} />}
     <ConfirmModal isOpen={Boolean(confirmation)} title={confirmation?.title ?? ''} description={confirmation?.description ?? ''} confirmLabel={confirmation?.label} cancelLabel="Quay lại" variant={confirmation?.action.type === 'reject' || confirmation?.action.type === 'cancel' ? 'danger' : 'primary'} isPending={mutation.isPending} onClose={() => setConfirmation(null)} onConfirm={() => void confirm()} />
-    {editing && <CompanyProfileForm key={`${companyId}-profile`} company={company} onClose={() => setEditing(false)} />}
+    {editing && <CompanyProfileForm key={`${companyId}-profile`} company={company} canManageProfile={canManageProfile} canManageBundles={canManageBundles} onClose={() => setEditing(false)} />}
   </div>;
 }

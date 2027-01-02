@@ -132,11 +132,12 @@ interface Props {
   saveVersion: boolean;
   renamed: boolean;
   busy: boolean;
+  readOnly?: boolean;
 }
 
-export function ActivitySchemaEditor({ activity, fields, onChange, saveVersion, renamed, busy }: Props) {
+export function ActivitySchemaEditor({ activity, fields, onChange, saveVersion, renamed, busy, readOnly = false }: Props) {
   const [editing, setEditing] = useState<number | null>(null);
-  const locked = busy || activity.status !== 'ACTIVE';
+  const locked = busy || readOnly || activity.status !== 'ACTIVE';
   const close = () => setEditing(null);
 
   return <>
@@ -156,9 +157,9 @@ export function ActivitySchemaEditor({ activity, fields, onChange, saveVersion, 
         </> },
         { key: 'type', title: 'Kiểu dữ liệu', className: 'w-1/4 min-w-28', render: (field) => activityFieldTypes[field.type] },
         { key: 'required', title: 'Bắt buộc', className: 'whitespace-nowrap', render: (field) => field.required ? 'Có' : 'Không' },
-        { key: 'edit', title: 'Thao tác', render: (_, index) => <IconButton label={"Chỉnh sửa"} variant={'neutral'} type="button" disabled={locked} onClick={() => setEditing(index)}><Pencil aria-hidden="true" /></IconButton> },
+        { key: 'edit', title: 'Thao tác', render: (_, index) => readOnly ? '—' : <IconButton label={"Chỉnh sửa"} variant={'neutral'} type="button" disabled={locked} onClick={() => setEditing(index)}><Pencil aria-hidden="true" /></IconButton> },
       ]} />
-    <div className="mt-8 px-4 sm:px-6">
+    {!readOnly && <div className="mt-8 px-4 sm:px-6">
       <Button variant="secondary" disabled={locked || fields.length >= maxFields} className={`${outlineButton} w-full`} onClick={() => setEditing(fields.length)}>
         <Plus size={16} aria-hidden="true" />Thêm trường
       </Button>
@@ -169,7 +170,7 @@ export function ActivitySchemaEditor({ activity, fields, onChange, saveVersion, 
           {renamed && !saveVersion ? 'Lưu tên hoạt động' : 'Lưu phiên bản mới'}
         </Button>
       </footer>
-    </div>
+    </div>}
     {editing !== null && <FieldForm field={fields[editing]} fields={fields} close={close}
       apply={(field) => {
         const next = [...fields];
