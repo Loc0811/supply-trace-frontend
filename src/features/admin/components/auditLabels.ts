@@ -318,8 +318,8 @@ const valueLabels: Record<string, string> = {
   "NOT_SELECTED": "Không được chọn",
   "WITHDRAWN": "Đã rút",
   "MAINTENANCE": "Đang bảo dưỡng",
-  "SUPPLIER_ARRANGED": "Nhà cung cấp giao",
-  "BUYER_PICKUP": "Bên mua tự lấy hàng"
+  "SUPPLIER_ARRANGED": "Nhà cung cấp lo vận chuyển",
+  "BUYER_PICKUP": "Bên mua lo vận chuyển"
 };
 
 const systemOnlyEntities = new Set(['USER', 'AUTH_SESSION', 'UNIT', 'KAFKA_TOPIC']);

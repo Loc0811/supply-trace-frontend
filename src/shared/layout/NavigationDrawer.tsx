@@ -107,7 +107,7 @@ export function NavigationDrawer({ activeWorkspace, activeWorkspaceId, companyNa
             {hasAnyWsPerm(['WORKSPACE:order.manage', 'WORKSPACE:order.respond']) && <MenuLink to={`${workspaceBase}/orders`} onNavigate={onNavigate}>Đơn cung cấp</MenuLink>}
             {hasAnyWsPerm(['WORKSPACE:order.manage', 'WORKSPACE:delivery.view', 'WORKSPACE:receipt.confirm', 'WORKSPACE:trace.publish']) && <MenuLink to={`${workspaceBase}/batches`} onNavigate={onNavigate}>Lô hàng</MenuLink>}
             {hasAnyWsPerm(['WORKSPACE:delivery.view', 'WORKSPACE:receipt.confirm']) && <MenuLink to={`${workspaceBase}/trips`} onNavigate={onNavigate}>Chuyến giao hàng</MenuLink>}
-            {hasAnyWsPerm(['WORKSPACE:receipt.confirm', 'WORKSPACE:inventory.view']) && <MenuLink to={`${workspaceBase}/receiving`} onNavigate={onNavigate}>Nhập kho</MenuLink>}
+            {hasWsPerm('WORKSPACE:inventory.view') && <MenuLink to={`${workspaceBase}/receiving`} onNavigate={onNavigate}>Nhập kho</MenuLink>}
             {hasWsPerm('WORKSPACE:trace.publish') && <MenuLink to={`${workspaceBase}/trace`} onNavigate={onNavigate}>Truy xuất QR</MenuLink>}
           </>}
         </MenuGroup> : <>

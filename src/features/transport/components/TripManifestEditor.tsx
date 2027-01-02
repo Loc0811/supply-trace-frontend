@@ -1,10 +1,11 @@
 import { parseApiError } from '@core/api/problem';
 import { getSessionVersion } from '@core/api/tokens';
+import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
 import { Button, ConfirmModal, Input, Select, Table, type TableColumn } from '@shared/components';
 import { IconButton } from '@shared/components/IconButton';
 import { formatQuantity } from '@shared/utils/format';
-import { Trash2 } from 'lucide-react';
+import { ClipboardCheck, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTripDeliveryOptions } from '../api/planning.api';
@@ -62,6 +63,7 @@ export function AddStopDialog({ scope, trip, onClose }: DialogProps) {
 export function StopCargoDialog({ scope, trip, stopId, onClose }: DialogProps & { stopId: string }) {
   const stop = trip.stops.find((s) => s.id === stopId), cargo = trip.cargo.filter((c) => c.stopId === stopId);
   const canEdit = !!stop && scope.kind === 'ops' && trip.organizerCompanyId === scope.companyId && trip.status === 'DRAFT';
+  const canConfirm = useAuthStore((s) => scope.kind === 'workspace' && s.hasWorkspacePermission(scope.workspaceId, 'WORKSPACE:receipt.confirm'));
   const planning = useTripDeliveryOptions(scope, trip.id, canEdit), mutation = useTripCommand(scope);
   useTripError(canEdit ? planning.error : null);
   const [removingId, setRemovingId] = useState<string | null>(null);
@@ -72,7 +74,15 @@ export function StopCargoDialog({ scope, trip, stopId, onClose }: DialogProps & 
     { key: 'batch', title: 'Mã lô', className: 'min-w-32', render: (c) => <span className="wrap-anywhere">{c.batchCode ?? c.batchId}</span> },
     { key: 'weight', title: 'Khối lượng vận chuyển (kg)', className: 'min-w-40', render: (c) => formatQuantity(c.transportWeightKg) },
     { key: 'status', title: 'Trạng thái', className: 'min-w-28', render: (c) => ({ ALLOCATED: 'Đã xếp lô', RELEASED: 'Đã gỡ', LOADED: 'Đã lên xe', DELIVERED: 'Đã giao' }[c.status] ?? c.status) },
-    ...(canEdit ? [{ key: 'actions', title: 'Thao tác', className: "", render: (c: TripCargo) => <IconButton label={"Gỡ lô"} variant={'danger'} disabled={busy} onClick={() => setRemovingId(c.id)}><Trash2 aria-hidden="true" /></IconButton> }] : []),
+    ...(canEdit ? [{ key: 'actions', title: 'Thao tác', className: "", render: (c: TripCargo) => <IconButton label={"Gỡ lô"} variant={'danger'} disabled={busy} onClick={() => setRemovingId(c.id)}><Trash2 aria-hidden="true" /></IconButton> }]
+      : scope.kind === 'workspace' && canConfirm ? [{
+          key: 'actions',
+          title: 'Thao tác',
+          className: '',
+          render: (c: TripCargo) => c.status === 'LOADED'
+            ? <IconButton label="Lập phiếu nhận hàng" variant="neutral" to={`/workspaces/${scope.workspaceId}/batches?receive=${c.batchId}`}><ClipboardCheck aria-hidden="true" /></IconButton>
+            : null,
+        }] : []),
   ];
   return <TripDialog title={'Lô hàng • ' + (stop?.destinationSnapshot.name ?? 'Điểm giao')} busy={busy} onClose={onClose}>
     <div className="space-y-5 p-5">

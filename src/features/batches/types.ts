@@ -18,6 +18,7 @@ export interface BatchView {
   cancelledAt: string | null;
   version: number;
   certificateRevisionIds: string[];
+  shippingResponsibility?: 'SUPPLIER_ARRANGED' | 'BUYER_PICKUP' | null;
 }
 
 export type BatchChange =

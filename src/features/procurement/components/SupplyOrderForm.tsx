@@ -222,8 +222,8 @@ export function SupplyOrderForm({ scope, order, onClose, onSaved }: Props) {
           <fieldset>
             <legend className="mb-5 text-lg font-semibold">Bên phụ trách vận chuyển</legend>
             <div className={choices}>
-              <Choice title="Nhà cung cấp giao" hint="Bên bán sắp xếp chuyến giao hàng." value="SUPPLIER_ARRANGED" {...register('shippingResponsibility')} />
-              <Choice title="Bên mua tự lấy" hint="Bên mua đến nhận hàng." value="BUYER_PICKUP" {...register('shippingResponsibility')} />
+              <Choice title="Nhà cung cấp lo vận chuyển" hint="Bên bán tổ chức chuyến giao hàng (tự chở hoặc thuê nhà xe thứ 3)." value="SUPPLIER_ARRANGED" {...register('shippingResponsibility')} />
+              <Choice title="Bên mua lo vận chuyển" hint="Bên mua tổ chức chuyến lấy hàng (tự chở hoặc thuê nhà xe thứ 3)." value="BUYER_PICKUP" {...register('shippingResponsibility')} />
             </div>
           </fieldset>
         </div>}

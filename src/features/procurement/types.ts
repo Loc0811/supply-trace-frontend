@@ -15,8 +15,8 @@ export const orderStatuses = {
 
 export const selectionMethods = { DIRECT: 'Mời trực tiếp', BIDDING: 'Đấu thầu' } as const;
 export const shippingOptions = {
-  SUPPLIER_ARRANGED: 'Nhà cung cấp giao',
-  BUYER_PICKUP: 'Bên mua tự lấy hàng',
+  SUPPLIER_ARRANGED: 'Nhà cung cấp lo vận chuyển',
+  BUYER_PICKUP: 'Bên mua lo vận chuyển',
 } as const;
 
 export interface OrderProduct {

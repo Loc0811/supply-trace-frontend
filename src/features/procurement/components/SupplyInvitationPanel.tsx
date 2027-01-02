@@ -29,7 +29,7 @@ export function SupplyInvitationPanel({ scope, order, canManage }: {
   const mutation = useInvitationMutation(scope, order.id);
   const attempt = useRef<{ body: string; key: string } | null>(null);
   const acceptKeys = useRef(new Map<string, string>());
-  const { control, register, watch, setValue, handleSubmit, setError, formState: { errors } } = useForm<Fields>({
+  const { control, register, watch, handleSubmit, setError, formState: { errors } } = useForm<Fields>({
     defaultValues: { company: '', product: '', price: '', expiry: '' },
   });
   const fields = watch();
@@ -37,7 +37,7 @@ export function SupplyInvitationPanel({ scope, order, canManage }: {
   const eligible = mappings.filter((m) => m.status === 'APPROVED' && m.workspaceProductId === order.workspaceProductId
     && m.supplierProductStatus === 'ACTIVE' && m.workspaceProductStatus === 'ACTIVE');
   const companies = [...new Map(eligible.map((m) => [m.supplierCompanyId, m.supplierCompanyName])).entries()];
-  const products = eligible.filter((m) => m.supplierCompanyId === fields.company);
+  const linkedProduct = eligible.find((m) => m.supplierCompanyId === fields.company);
   const busy = mutation.isPending;
   const open = order.status === 'OPEN_DIRECT';
   const rows = invitations.data?.content ?? [];
@@ -83,9 +83,9 @@ export function SupplyInvitationPanel({ scope, order, canManage }: {
 
   function send(data: Fields) {
     if (busy) return;
-    const mapping = eligible.find((m) => m.supplierCompanyId === data.company && m.supplierProductId === data.product);
-    if (!mapping) return setError('product', { message: 'Chọn sản phẩm có liên kết đã duyệt.' }, { shouldFocus: true });
-    const payload = { supplierCompanyId: data.company, supplierProductId: data.product,
+    const mapping = eligible.find((m) => m.supplierCompanyId === data.company);
+    if (!mapping) return setError('company', { message: 'Chọn nhà cung cấp có liên kết sản phẩm đã duyệt.' }, { shouldFocus: true });
+    const payload = { supplierCompanyId: data.company, supplierProductId: mapping.supplierProductId,
       offeredUnitPrice: Number(data.price.replace(',', '.')), expiresAt: new Date(data.expiry + '+07:00').toISOString() };
     const body = JSON.stringify(payload);
     if (attempt.current?.body !== body) attempt.current = { body, key: createIdempotencyKey('supply-invite') };
@@ -138,11 +138,15 @@ export function SupplyInvitationPanel({ scope, order, canManage }: {
         {candidates.isPending ? <LoadingSpinner label="Đang tải liên kết sản phẩm..." /> : candidates.isError
           ? <p className="text-sm text-on-surface-variant">{parseApiError(candidates.error).status === 403 ? 'Bạn không có quyền xem liên kết sản phẩm.' : 'Chưa tải được liên kết sản phẩm.'}</p>
           : <>
-            <Select label="Nhà cung cấp" required placeholder="Chọn nhà cung cấp" {...register('company', { required: 'Chọn nhà cung cấp.',
-              onChange: () => setValue('product', '') })} error={errors.company?.message}
+            <Select label="Nhà cung cấp" required placeholder="Chọn nhà cung cấp" {...register('company', { required: 'Chọn nhà cung cấp.' })}
+              error={errors.company?.message}
               options={companies.map(([value, label]) => ({ value, label }))} />
-            <Select label="Sản phẩm đã liên kết" required placeholder="Chọn sản phẩm" {...register('product', { required: 'Chọn sản phẩm.' })}
-              error={errors.product?.message} options={products.map((m) => ({ value: m.supplierProductId, label: m.supplierProductCode + ' • ' + m.supplierProductName }))} />
+            {linkedProduct && (
+              <div className="rounded-md border border-outline-variant bg-surface px-4 py-3 text-sm">
+                <p className="text-xs font-semibold text-on-surface-variant">Sản phẩm đã liên kết</p>
+                <p className="mt-1 font-semibold wrap-anywhere">{linkedProduct.supplierProductCode} • {linkedProduct.supplierProductName}</p>
+              </div>
+            )}
             {!eligible.length && <p className="text-sm text-on-surface-variant">Chưa có sản phẩm đang hoạt động được duyệt liên kết với sản phẩm của đơn này.</p>}
           </>}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -159,7 +163,7 @@ export function SupplyInvitationPanel({ scope, order, canManage }: {
         <p className="text-3xl font-bold wrap-anywhere">{formatCurrencyVnd(Number.isFinite(total) ? total : 0)}</p>
         <dl className="divide-y divide-outline-variant text-sm">
           {[['Khối lượng', formatQuantity(order.requestedQuantity, order.productSnapshot.unitCode)],
-            ['Hạn giao', formatDateTime(order.deliveryDeadline)], ['Giao hàng', shippingOptions[order.shippingResponsibility]]].map(([label, value]) =>
+            ['Hạn giao', formatDateTime(order.deliveryDeadline)], ['Vận chuyển', shippingOptions[order.shippingResponsibility]]].map(([label, value]) =>
             <div key={label} className="flex justify-between gap-3 py-4"><dt className="text-on-surface-variant">{label}</dt><dd className="text-right font-semibold">{value}</dd></div>)}
         </dl>
         {pending && <p role="status" className="text-sm text-on-surface-variant">Đang chờ nhà cung cấp phản hồi lời mời hiện tại.</p>}

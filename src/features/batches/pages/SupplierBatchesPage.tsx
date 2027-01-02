@@ -2,6 +2,7 @@ import { parseApiError } from '@core/api/problem';
 import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
 import { supplierProducts, useProducts, useUnits } from '@features/catalog';
+import { shippingOptions } from '@features/procurement';
 import { Button, Input, LoadingSpinner, Pagination, Select, Table, type TableColumn } from '@shared/components';
 import { IconButton } from '@shared/components/IconButton';
 import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
@@ -15,6 +16,9 @@ import { BatchPreparationForm } from '../components/BatchPreparationForm';
 import { BatchReadiness } from '../components/BatchReadiness';
 import { BatchStatus } from '../components/BatchStatus';
 import { batchStatuses, type BatchView } from '../types';
+
+const shippingLabel = (value?: BatchView['shippingResponsibility']) =>
+  value ? (shippingOptions[value] ?? value) : '—';
 
 export function SupplierBatchesPage() {
   const companyId = useAuthStore((s) => s.actor?.company?.companyId);
@@ -60,6 +64,7 @@ function BatchList({ companyId }: { companyId: string }) {
       <button type="button" className="text-left font-semibold text-link hover:underline" onClick={() => update('batch', b.id, false)}>{b.code}</button>
       <p className="mt-1.5 text-sm text-on-surface-variant">{byId.get(b.supplierProductId)?.name ?? b.supplierProductId}</p></div> },
     { key: 'quantity', title: 'Số lượng chuẩn bị', render: (b) => formatQuantity(b.preparedQuantity, byUnit.get(b.unitId)?.code) },
+    { key: 'shipping', title: 'Vận chuyển', className: 'whitespace-nowrap', render: (b) => shippingLabel(b.shippingResponsibility) },
     { key: 'status', title: 'Trạng thái', render: (b) => <BatchStatus status={b.status} /> },
     { key: 'certificates', title: 'Chứng nhận', render: (b) => b.certificateRevisionIds.length + ' bản' },
     { key: 'action', title: 'Thao tác', render: (b) => <IconButton label={canManageBatch && b.status === 'PREPARING' ? 'Chuẩn bị lô' : 'Xem chi tiết'} variant={'neutral'} onClick={() => update('batch', b.id, false)}>{canManageBatch && b.status === 'PREPARING' ? <Pencil aria-hidden="true" /> : <Eye aria-hidden="true" />}</IconButton> },
@@ -133,9 +138,17 @@ function BatchDialog({ companyId, batchId, canManage, onClose, productName, unit
           <dl className="grid gap-5 border-b border-outline-variant pb-6 text-sm sm:grid-cols-2">
             <div><dt className="text-on-surface-variant">Trạng thái</dt><dd className="mt-2"><BatchStatus status={batch.status} /></dd></div>
             <div><dt className="text-on-surface-variant">Mã đơn cung cấp</dt><dd className="mt-2 font-medium wrap-anywhere">{order.data?.code ?? batch.orderId}</dd></div>
+            <div><dt className="text-on-surface-variant">Bên lo vận chuyển</dt><dd className="mt-2 font-medium">{shippingLabel(batch.shippingResponsibility)}</dd></div>
             {batch.readyAt && <div><dt className="text-on-surface-variant">Sẵn sàng lúc</dt><dd className="mt-2">{formatDateTime(batch.readyAt)}</dd></div>}
             {batch.cancelledAt && <div><dt className="text-on-surface-variant">Hủy lúc</dt><dd className="mt-2">{formatDateTime(batch.cancelledAt)}</dd></div>}
           </dl>
+          {batch.status === 'READY' && batch.shippingResponsibility && (
+            <p role="status" className="rounded-md bg-surface px-4 py-3 text-sm text-on-surface-variant">
+              {batch.shippingResponsibility === 'SUPPLIER_ARRANGED'
+                ? 'Công ty bạn phụ trách tổ chức chuyến giao hàng tại mục Chuyến công ty (tự chở bằng đội xe nội bộ hoặc mời/đấu thầu nhà xe thứ 3).'
+                : 'Bên mua phụ trách tổ chức chuyến đến lấy hàng (tự chở hoặc thuê nhà xe thứ 3). Công ty bạn không cần tạo chuyến cho lô này.'}
+            </p>
+          )}
           <BatchPreparationForm key={batch.id} companyId={companyId} batch={batch} unit={unit(batch.unitId)} onBusyChange={setBusy}
             onDirtyChange={setDirty} disabled={busy} readOnly={!canManage} />
           <BatchReadiness companyId={companyId} batch={batch} unit={unit(batch.unitId)} order={order}
