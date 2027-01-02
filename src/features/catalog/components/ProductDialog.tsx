@@ -1,9 +1,11 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useForm, type UseFormReturn } from 'react-hook-form';
 import { parseApiError } from '@core/api/problem';
 import { getSessionVersion } from '@core/api/tokens';
+import { uploadCompanyFile } from '@core/api/upload';
+import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
-import { Button, FormField, Input, Select, type SelectOption } from '@shared/components';
+import { Button, FormField, ImageUploadField, Input, Select, type SelectOption } from '@shared/components';
 import { controlClassName } from '@shared/components/formStyles';
 import { useSaveProduct, type ProductResource } from '../api/products.api';
 import type { Product, ProductPayload } from '../types';
@@ -69,6 +71,11 @@ export function ProductDialog<T extends Product>({ product, resource, scopeName,
   const titleId = useId();
   const title = readOnly ? 'Chi tiết sản phẩm' : product ? 'Chỉnh sửa sản phẩm' : 'Thêm sản phẩm';
   const descriptionLabel = units ? 'Quy cách sản phẩm' : 'Mô tả';
+  const companyId = useAuthStore((state) => state.actor?.company?.companyId ?? '');
+  const [imageFileId, setImageFileId] = useState<string | null>(product?.imageFileId ?? null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(product?.imageUrl ?? null);
+  const [clearImage, setClearImage] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const save = useSaveProduct(resource);
   const form = useForm<ProductValues>({
     defaultValues: { code: product?.code ?? '', name: product?.name ?? '', status: product?.status ?? 'ACTIVE',
@@ -87,12 +94,20 @@ export function ProductDialog<T extends Product>({ product, resource, scopeName,
   }, []);
 
   const submit = handleSubmit(async (values) => {
-    if (isSubmitting || readOnly) return;
-    const payload = buildPayload(values);
-    if ('specification' in payload && specificationTooLarge(payload.specification)) {
+    if (isSubmitting || uploadingImage || readOnly) return;
+    const basePayload = buildPayload(values);
+    if ('specification' in basePayload && specificationTooLarge(basePayload.specification)) {
       setError('description', { message: 'Tổng dung lượng quy cách và thông số không được vượt quá 64 KB.' }, { shouldFocus: true });
       return;
     }
+    const imagePatch = product
+      ? (clearImage && product.imageFileId
+        ? { clearImage: true }
+        : imageFileId && imageFileId !== product.imageFileId
+          ? { imageFileId }
+          : {})
+      : (imageFileId ? { imageFileId } : {});
+    const payload = { ...basePayload, ...imagePatch };
     const version = getSessionVersion();
     try {
       await save.mutateAsync({ id: product?.id, payload });
@@ -130,7 +145,7 @@ export function ProductDialog<T extends Product>({ product, resource, scopeName,
     ['Trạng thái', statusOptions.find((option) => option.value === product?.status)?.label],
   ];
 
-  return <dialog ref={dialog} aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); if (!isSubmitting) onClose(); }}
+  return <dialog ref={dialog} aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); if (!isSubmitting && !uploadingImage) onClose(); }}
     className="m-auto max-h-[calc(100dvh-2rem)] w-[min(684px,calc(100%-2rem))] max-w-none overflow-y-auto rounded-md border border-outline-variant bg-white text-on-surface backdrop:bg-on-surface/45">
     <form noValidate onSubmit={submit} className={`flex flex-col ${units ? 'sm:min-h-[min(788px,calc(100dvh-2.25rem))]' : 'sm:min-h-[min(676px,calc(100dvh-2.25rem))]'}`}>
       <header className="border-b border-outline-variant p-5 sm:px-8 sm:py-7">
@@ -138,6 +153,9 @@ export function ProductDialog<T extends Product>({ product, resource, scopeName,
         <p className="mt-3 text-sm wrap-anywhere text-on-surface-variant">{scopeName} • {units ? 'Sản phẩm không gian' : 'Sản phẩm cung cấp'}</p>
       </header>
       {readOnly ? <div className="flex-1 p-5 sm:px-8">
+        {product?.imageUrl && <div className="mb-5 overflow-hidden rounded-md border border-outline-variant bg-surface">
+          <img src={product.imageUrl} alt={product.name} className="max-h-64 w-full object-contain" />
+        </div>}
         <dl>{details.map(([label, value]) => <div key={label} className="flex justify-between gap-4 border-b border-outline-variant py-4 text-sm">
           <dt className="shrink-0 text-on-surface-variant">{label}</dt>
           <dd className="text-right font-semibold wrap-anywhere">{value}</dd>
@@ -146,6 +164,25 @@ export function ProductDialog<T extends Product>({ product, resource, scopeName,
         <p className="rounded-md bg-surface-container-high p-4 text-sm wrap-anywhere whitespace-pre-wrap">{description || 'Chưa cập nhật'}</p>
         {extraDetails}
       </div> : <fieldset disabled={isSubmitting} className="@container flex min-w-0 flex-1 flex-col gap-6 p-5 sm:gap-8 sm:p-8">
+        {companyId && <ImageUploadField
+          label="Hình ảnh sản phẩm"
+          hint="Tùy chọn. Hỗ trợ JPG, PNG, WEBP tối đa 5 MB."
+          shape="square"
+          value={imagePreviewUrl}
+          disabled={isSubmitting}
+          upload={(file) => uploadCompanyFile(companyId, file)}
+          onBusyChange={setUploadingImage}
+          onUploaded={(file, previewUrl) => {
+            setImageFileId(file.id);
+            setImagePreviewUrl(previewUrl);
+            setClearImage(false);
+          }}
+          onRemove={() => {
+            setImageFileId(null);
+            setImagePreviewUrl(null);
+            setClearImage(true);
+          }}
+        />}
         <ProductFields form={form} units={units} descriptionLabel={descriptionLabel} />
         {renderSpecifications?.(form)}
         {product ? <Select label="Trạng thái" placeholder="" options={statusOptions} error={errors.status?.message} {...register('status')} />
@@ -153,8 +190,8 @@ export function ProductDialog<T extends Product>({ product, resource, scopeName,
       </fieldset>}
       <footer className="flex flex-wrap justify-between gap-3 border-t border-outline-variant p-5 sm:px-8 sm:py-7">
         <Button variant="secondary" className={`min-h-11 rounded-md! border border-outline-variant bg-white! enabled:hover:bg-surface! ${readOnly ? 'ml-auto sm:w-45' : 'sm:w-36'}`}
-          disabled={isSubmitting} onClick={onClose}>{readOnly ? 'Đóng' : 'Hủy'}</Button>
-        {!readOnly && <Button type="submit" className="min-h-11 sm:w-59" loading={isSubmitting} loadingText="Đang lưu...">{product ? 'Lưu thay đổi' : 'Thêm sản phẩm'}</Button>}
+          disabled={isSubmitting || uploadingImage} onClick={onClose}>{readOnly ? 'Đóng' : 'Hủy'}</Button>
+        {!readOnly && <Button type="submit" disabled={isSubmitting || uploadingImage} className="min-h-11 sm:w-59" loading={isSubmitting} loadingText="Đang lưu...">{product ? 'Lưu thay đổi' : 'Thêm sản phẩm'}</Button>}
       </footer>
     </form>
   </dialog>;

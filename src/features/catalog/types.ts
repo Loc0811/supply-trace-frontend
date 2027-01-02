@@ -36,6 +36,8 @@ export interface Product {
   name: string;
   status: 'ACTIVE' | 'INACTIVE';
   version: number;
+  imageFileId?: string | null;
+  imageUrl?: string | null;
 }
 
 export interface SupplierProduct extends Product {
@@ -49,8 +51,10 @@ export interface WorkspaceProduct extends Product {
   specification: Record<string, unknown>;
 }
 
-export type ProductPayload<T extends Product> = Omit<T, 'id' | 'version' | 'companyId' | 'workspaceId' | 'status'> & {
+export type ProductPayload<T extends Product> = Omit<T, 'id' | 'version' | 'companyId' | 'workspaceId' | 'status' | 'imageUrl'> & {
   status?: Product['status'];
+  imageFileId?: string | null;
+  clearImage?: boolean;
 };
 
 export interface MappingWorkspaceOption {

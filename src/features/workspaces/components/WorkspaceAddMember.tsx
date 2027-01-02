@@ -1,6 +1,7 @@
 import { getSessionVersion } from '@core/api/tokens';
 import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
+import { Avatar } from '@shared/components/Avatar';
 import { Button } from '@shared/components/Button';
 import { Input } from '@shared/components/Input';
 import { LoadingSpinner } from '@shared/components/LoadingSpinner';
@@ -48,9 +49,7 @@ export function WorkspaceAddMember({ companyId, workspaceId, onClose }: {
         {!!matches.length && <ul aria-label="Nhân viên khả dụng" className="max-h-72 divide-y divide-outline-variant overflow-y-auto rounded-md border border-outline-variant">
           {matches.map(employee => <li key={employee.id}><button type="button" aria-pressed={selected === employee.id} onClick={() => setSelected(employee.id)}
             className="flex min-h-18 w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-link aria-pressed:bg-primary-container disabled:opacity-50">
-            <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-container text-sm font-bold text-link">
-              {employee.full_name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toLocaleUpperCase('vi') || 'U'}
-            </span>
+            <Avatar name={employee.full_name} src={employee.avatar_url} size="lg" />
             <span className="min-w-0 flex-1"><strong className="block wrap-anywhere">{employee.full_name}</strong><span className="block text-sm wrap-anywhere text-on-surface-variant">{employee.email}</span></span>
             <span className="size-5 shrink-0 text-link">{selected === employee.id && <Check size={20} aria-hidden="true" />}</span>
           </button></li>)}

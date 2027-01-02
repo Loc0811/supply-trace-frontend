@@ -95,6 +95,8 @@ export interface CompanyMember {
   user_id: UUID;
   full_name: string;
   email: string;
+  avatar_file_id?: UUID | null;
+  avatar_url?: string | null;
   status: 'ACTIVE' | 'SUSPENDED' | 'LEFT';
   joined_at: string;
   left_at: string | null;

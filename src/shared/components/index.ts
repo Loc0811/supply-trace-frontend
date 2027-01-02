@@ -1,3 +1,4 @@
+export * from './Avatar';
 export * from './Badge';
 export * from './Button';
 export * from './ConfirmModal';
@@ -6,8 +7,10 @@ export * from './DateTimePicker';
 export * from './FeaturePlaceholder';
 export * from './FormField';
 export * from './IconButton';
+export * from './ImageUploadField';
 export * from './Input';
 export * from './LoadingSpinner';
+export * from './MediaThumbnail';
 export * from './PageHeader';
 export * from './Pagination';
 export * from './Select';

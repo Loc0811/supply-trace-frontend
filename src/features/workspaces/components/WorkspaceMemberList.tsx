@@ -1,6 +1,7 @@
 import { getSessionVersion } from '@core/api/tokens';
 import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
+import { Avatar } from '@shared/components/Avatar';
 import { Badge } from '@shared/components/Badge';
 import { Button } from '@shared/components/Button';
 import { ConfirmModal } from '@shared/components/ConfirmModal';
@@ -49,7 +50,7 @@ export function WorkspaceMemberList({ companyId, workspaceId, companyName }: { c
     } finally { lock.current = false; }
   };
   const columns: TableColumn<WorkspaceMember>[] = [
-    { key: 'name', title: 'Nhân viên', render: (member) => <span className="font-semibold">{member.full_name}{member.user_id === userId && <span className="ml-2 text-xs font-normal text-on-surface-variant">(Bạn)</span>}</span> },
+    { key: 'name', title: 'Nhân viên', render: (member) => <div className="flex items-center gap-2.5"><Avatar name={member.full_name} src={member.avatar_url} size="sm" /><span className="font-semibold">{member.full_name}{member.user_id === userId && <span className="ml-2 text-xs font-normal text-on-surface-variant">(Bạn)</span>}</span></div> },
     { key: 'roles', title: 'Vai trò trong workspace', render: (member) => member.roles.length ? <div className="flex flex-wrap gap-2">{member.roles.map((role) => <Badge key={role.id} variant={role.status === 'ACTIVE' ? 'neutral' : 'warning'}>{role.name}{role.status === 'INACTIVE' ? ' · Ngừng hoạt động' : ''}</Badge>)}</div> : <span className="text-on-surface-variant">Chưa gán vai trò</span> },
     { key: 'status', title: 'Trạng thái', render: (member) => <Badge variant={member.status === 'ACTIVE' ? 'success' : 'neutral'}>{member.status === 'ACTIVE' ? 'Hoạt động' : 'Đã gỡ'}</Badge> },
     { key: 'actions', title: 'Thao tác', render: (member) => member.status === 'ACTIVE' ? <div className="flex flex-wrap gap-1"><IconButton label={"Gán vai trò"} variant={'neutral'} type="button" disabled={mutation.isPending} onClick={() => setAssigning(member)}><UserCog aria-hidden="true" /></IconButton><IconButton label={"Gỡ thành viên"} variant={'danger'} type="button" disabled={mutation.isPending} onClick={() => setRemoving(member)}><UserMinus aria-hidden="true" /></IconButton></div> : <span className="text-on-surface-variant">—</span> },

@@ -7,6 +7,8 @@ const origin = import.meta.env.VITE_API_BASE_URL?.trim();
 const base = origin ? origin.replace(/\/+$/, '') + '/api/v1' : '/api/v1';
 export const publicCertificatePdfUrl = (token: string, certificateId: string) =>
   `${base}/public/trace/${encodeURIComponent(token)}/certificates/${encodeURIComponent(certificateId)}/pdf`;
+export const publicProductImageUrl = (token: string) =>
+  `${base}/public/trace/${encodeURIComponent(token)}/product-image`;
 const tokenPattern = /^[A-Za-z0-9_-]{32,100}$/;
 export const validTraceToken = (token: string) => tokenPattern.test(token);
 export function traceTokenFromInput(input: string) {
@@ -22,7 +24,7 @@ const text = z.string().nullable(), primitive = z.union([z.string(), z.number(),
 const certificate = z.object({ certificateId: z.string(), companyId: z.string(), scope: z.enum(['SUPPLY', 'TRANSPORT', 'DISTRIBUTION']).nullish(), name: z.string(), number: z.string(), issuer: z.string(), scopeDescription: text, validFrom: text, validUntil: text, revokedAtPublication: z.boolean(), revokedNow: z.boolean() });
 const schema = z.object({
   token: z.string().regex(tokenPattern), revisionNumber: z.number().int().positive(), publishedAt: z.string(),
-  names: z.object({ supplierCompanyName: text, carrierCompanyName: text, distributorCompanyName: text, workspaceName: text, supplierProductName: text, workspaceProductName: text }),
+  names: z.object({ supplierCompanyName: text, carrierCompanyName: text, distributorCompanyName: text, workspaceName: text, supplierProductName: text, workspaceProductName: text, hasProductImage: z.boolean().optional().default(false) }),
   history: z.object({
     schemaVersion: z.number().int().positive(), batchCode: z.string(), supplierCompanyId: z.string(), carrierCompanyId: text, distributorCompanyId: z.string(), workspaceId: z.string(), supplierProductId: z.string(), workspaceProductId: z.string(),
     product: z.object({ nameAtPublication: z.string(), code: z.string(), specification: z.object({ grade: primitive.optional(), variety: primitive.optional(), origin: primitive.optional(), packaging: primitive.optional(), netWeight: primitive.optional(), ingredients: primitive.optional(), storageInstructions: primitive.optional(), certificationStandard: primitive.optional() }), unitCode: text, unitName: text }),

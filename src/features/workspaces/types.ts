@@ -99,6 +99,8 @@ export interface WorkspaceMember {
   company_membership_id: string;
   user_id: string;
   full_name: string;
+  avatar_file_id?: string | null;
+  avatar_url?: string | null;
   status: 'ACTIVE' | 'REVOKED';
   roles: Pick<WorkspaceRole, 'id' | 'name' | 'status'>[];
 }
@@ -108,5 +110,7 @@ export interface WorkspaceEmployee {
   user_id: string;
   full_name: string;
   email: string;
+  avatar_file_id?: string | null;
+  avatar_url?: string | null;
   status: 'ACTIVE' | 'SUSPENDED' | 'LEFT';
 }

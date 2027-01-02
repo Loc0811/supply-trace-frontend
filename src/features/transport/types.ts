@@ -6,16 +6,19 @@ export interface VehicleView {
   plateNumber: string;
   capacityKg: number | null;
   status: keyof typeof vehicleStatuses;
+  imageFileId?: string | null;
+  imageUrl?: string | null;
 }
 
 export interface VehicleInput {
   plateNumber: string;
   capacityKg?: number;
+  imageFileId?: string;
 }
 
 export type VehicleChange =
   | { id?: undefined; input: VehicleInput }
-  | { id: string; input: Partial<VehicleInput> & { status?: VehicleView['status'] } };
+  | { id: string; input: Partial<VehicleInput> & { status?: VehicleView['status']; clearImage?: boolean } };
 
 export type TripScope = { companyId: string } & ({ kind: 'ops' } | { kind: 'workspace'; workspaceId: string });
 export const tripMethods = { INTERNAL: 'Tự vận chuyển', DIRECT: 'Mời nhà xe', BIDDING: 'Đấu thầu' } as const;

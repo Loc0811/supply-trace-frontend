@@ -1,6 +1,7 @@
 import { useAuthStore } from '@core/auth/auth.store';
 import { useLogout } from '@core/auth/useLogout';
 import { NotificationBell } from '@features/notifications';
+import { Avatar } from '@shared/components/Avatar';
 import { Box, ChevronDown, Menu } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -29,10 +30,10 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
     document.addEventListener('keydown', escape);
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
   }, [menuOpen]);
-  const initials = actor?.user.fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((name) => name[0]).join('').toUpperCase() || 'U';
   const workspaceId = location.pathname.match(/^\/workspaces\/([^/]+)/)?.[1];
   const workspace = actor?.workspaces.find((item) => item.id === workspaceId);
-  const breadcrumb = location.pathname.startsWith('/onboarding/company') || location.pathname === '/home/company/find' ? 'Công ty / Tìm công ty'
+  const breadcrumb = location.pathname === '/account/profile' ? 'Tài khoản / Thông tin cá nhân'
+    : location.pathname.startsWith('/onboarding/company') || location.pathname === '/home/company/find' ? 'Công ty / Tìm công ty'
     : location.pathname === '/home/company' ? 'Công ty / Quản lý chung'
     : location.pathname === '/home/company/audit-logs' ? 'Công ty / Nhật ký công ty'
     : location.pathname === '/admin/companies' ? 'Quản trị hệ thống / Công ty và tài khoản'
@@ -76,13 +77,14 @@ export function Navbar({ onOpenMobileMenu, mobileMenuOpen }: NavbarProps) {
       {hasCompany && <NotificationBell />}
       <div className="relative" ref={dropdownRef}>
         <button ref={triggerRef} type="button" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-controls="account-actions" aria-label="Tài khoản" className="flex min-h-11 items-center gap-3 rounded-md px-1 hover:bg-surface sm:px-2">
-          <span className="grid size-9 place-items-center rounded-full bg-primary-container text-xs font-bold">{initials}</span>
+          <Avatar name={actor?.user.fullName ?? 'U'} src={actor?.user.avatarUrl} size="md" />
           <span className="hidden max-w-40 truncate text-sm font-semibold sm:block">{actor?.user.fullName}</span><ChevronDown size={16} className="hidden sm:block" />
         </button>
         {menuOpen && <div id="account-actions" className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-24px)] rounded-md border border-outline-variant bg-surface-container-low p-3 shadow-xl">
           <p className="truncate text-sm font-bold">{actor?.user.fullName}</p><p className="mb-3 truncate text-xs text-on-surface-variant">{actor?.user.email}</p>
           {actor?.user.emailVerifiedAt ? <p className="mb-2 text-xs text-on-surface-variant">Email đã xác minh</p>
             : <Link to="/account/verify-email" className="mb-2 block min-h-10 rounded-md px-2 py-2 text-sm font-semibold text-link hover:bg-surface">Xác minh email</Link>}
+          <Link to="/account/profile" className="mb-1 block min-h-10 rounded-md px-2 py-2 text-sm hover:bg-surface">Thông tin cá nhân</Link>
           <Link to="/account/change-password" className="mb-2 block min-h-10 rounded-md px-2 py-2 text-sm hover:bg-surface">Đổi mật khẩu</Link>
           <button type="button" disabled={isPending} onClick={() => void logout()} className="min-h-11 w-full rounded-md px-2 text-left text-sm text-error hover:bg-surface">Đăng xuất phiên này</button>
           <button type="button" disabled={isPending} onClick={() => void logout(true)} className="min-h-11 w-full rounded-md px-2 text-left text-sm hover:bg-surface">Đăng xuất mọi thiết bị</button>

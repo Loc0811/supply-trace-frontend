@@ -8,7 +8,7 @@ import {
   OnboardingGuard,
 } from '@core/guards/Guards';
 import { AppLayout } from '@shared/layout/AppLayout';
-import { ChangePasswordPage, LoginPage, PasswordResetPage, RegisterPage, VerifyEmailPage } from '@features/auth';
+import { ChangePasswordPage, LoginPage, PasswordResetPage, ProfilePage, RegisterPage, VerifyEmailPage } from '@features/auth';
 import {
   CompanyRolesPage,
   CompanyOnboardingPage,
@@ -75,6 +75,9 @@ export function AppRouter({ isBootstrapping }: { isBootstrapping: boolean }) {
       <Route element={<AuthGuard isLoading={isBootstrapping} redirectTo="/login" />}>
         <Route path="/account/verify-email" element={<VerifyEmailPage request />} />
         <Route path="/account/change-password" element={<ChangePasswordPage />} />
+        <Route element={<AppLayout />}>
+          <Route path="/account/profile" element={<ProfilePage />} />
+        </Route>
         {/* Onboarding when user does not belong to any ACTIVE company */}
         <Route element={<OnboardingGuard />}>
           <Route element={<AppLayout />}>

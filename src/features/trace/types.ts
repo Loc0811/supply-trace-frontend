@@ -12,6 +12,7 @@ export interface PublicTraceView {
   names: {
     supplierCompanyName: string | null; carrierCompanyName: string | null; distributorCompanyName: string | null;
     workspaceName: string | null; supplierProductName: string | null; workspaceProductName: string | null;
+    hasProductImage?: boolean;
   };
   history: {
     schemaVersion: number; batchCode: string; supplierCompanyId: string; carrierCompanyId: string | null;

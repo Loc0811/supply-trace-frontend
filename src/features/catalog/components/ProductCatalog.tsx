@@ -1,6 +1,6 @@
 import { parseApiError } from '@core/api/problem';
 import { useUiStore } from '@core/ui/ui.store';
-import { Button, Input, Pagination, Select, Table, type TableColumn } from '@shared/components';
+import { Button, Input, MediaThumbnail, Pagination, Select, Table, type TableColumn } from '@shared/components';
 import { IconButton } from '@shared/components/IconButton';
 import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
 import { useServerPagination } from '@shared/hooks/useServerPagination';
@@ -53,6 +53,7 @@ export function ProductCatalog<T extends Product>({ title, subtitle, resource, e
   }, [query.error, forbidden]);
 
   const columns: TableColumn<T>[] = [
+    { key: 'image', title: 'Ảnh', className: 'w-20', render: (item) => <MediaThumbnail src={item.imageUrl} alt={item.name} fallbackIcon="product" /> },
     { key: 'code', title: 'Mã', className: 'w-[13%] min-w-28', render: (item) => <strong className="wrap-anywhere">{item.code}</strong> },
     { key: 'name', title: 'Tên sản phẩm', className: 'min-w-40', render: (item) => <span className="wrap-anywhere">{item.name}</span> },
     extraColumn,

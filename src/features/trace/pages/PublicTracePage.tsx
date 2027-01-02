@@ -3,9 +3,9 @@ import { Box, CircleHelp, ScanLine } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { parseApiError } from '@core/api/problem';
 import { useUiStore } from '@core/ui/ui.store';
-import { Button, LoadingSpinner } from '@shared/components';
+import { Button, LoadingSpinner, MediaThumbnail } from '@shared/components';
 import { formatDateTime } from '@shared/utils/format';
-import { publicTraceError, usePublicTrace, validTraceToken } from '../api/publicTrace.api';
+import { publicProductImageUrl, publicTraceError, usePublicTrace, validTraceToken } from '../api/publicTrace.api';
 import { TraceParticipants, TraceSections } from '../components/TraceSections';
 import { QrScanner } from '../components/QrScanner';
 import type { TraceSection } from '../types';
@@ -27,7 +27,20 @@ function TracePage({ token }: { token: string }) {
       {missing || query.isError ? <section className="mx-auto max-w-xl space-y-5 rounded-md border border-outline-variant bg-white p-6 text-center"><CircleHelp size={44} className="mx-auto text-link" aria-hidden="true" /><h1 className="text-2xl font-bold">{missing ? 'Mã truy xuất chưa khả dụng' : 'Chưa tải được thông tin truy xuất'}</h1><p className="text-sm text-on-surface-variant">{missing ? 'Mã không tồn tại hoặc đang tạm ngừng công bố. Hãy kiểm tra lại mã trên tem.' : publicTraceError(query.error)}</p>
         {validTraceToken(token) && <Button variant="secondary" loading={query.isFetching} onClick={() => void query.refetch()}>Thử lại</Button>}
       </section> : query.isPending || !trace ? <LoadingSpinner label="Đang tải thông tin truy xuất..." /> : <>
-        <div><h1 className="text-2xl font-bold wrap-anywhere sm:text-3xl">{trace.names.workspaceProductName || trace.names.supplierProductName || trace.history.product.nameAtPublication || 'Thông tin lô hàng'}</h1><p className="mt-2 text-sm text-on-surface-variant">Lô {trace.history.batchCode} • Công bố {formatDateTime(trace.publishedAt)} • Bản {String(trace.revisionNumber).padStart(2, '0')}</p></div>
+        <div className="flex flex-wrap items-center gap-4 sm:gap-5">
+          {trace.names.hasProductImage && (
+            <MediaThumbnail
+              src={publicProductImageUrl(trace.token)}
+              alt={trace.names.workspaceProductName || trace.names.supplierProductName || trace.history.product.nameAtPublication || 'Sản phẩm'}
+              fallbackIcon="product"
+              className="size-24! rounded-lg! sm:size-28!"
+            />
+          )}
+          <div className="min-w-0 flex-1">
+            <h1 className="text-2xl font-bold wrap-anywhere sm:text-3xl">{trace.names.workspaceProductName || trace.names.supplierProductName || trace.history.product.nameAtPublication || 'Thông tin lô hàng'}</h1>
+            <p className="mt-2 text-sm text-on-surface-variant">Lô {trace.history.batchCode} • Công bố {formatDateTime(trace.publishedAt)} • Bản {String(trace.revisionNumber).padStart(2, '0')}</p>
+          </div>
+        </div>
         <TraceParticipants trace={trace} />
         <nav role="tablist" aria-label="Nội dung truy xuất" className="grid grid-cols-1 gap-2 sm:grid-cols-3">{sections.map(([id, label], index) => <Button key={id} role="tab" id={uid + '-tab-' + id} aria-controls={uid + '-panel-' + id}
           ref={(element) => { if (element) tabButtons.current.set(id, element); else tabButtons.current.delete(id); }}

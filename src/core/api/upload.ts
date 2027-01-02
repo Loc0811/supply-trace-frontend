@@ -30,17 +30,14 @@ export interface DownloadUrlResponse {
  * 2) PUT directly to MinIO/S3/R2 presigned URL (without Authorization header)
  * 3) POST /companies/{companyId}/files/{fileId}/verify
  */
-export async function uploadCompanyFile(companyId: UUID, file: File): Promise<FileView> {
+async function uploadPresigned(presignPath: string, verifyBasePath: string, file: File): Promise<FileView> {
   const contentType = file.type || 'application/octet-stream';
 
-  const { data: presigned } = await apiClient.post<PresignedUploadResponse>(
-    `/companies/${companyId}/files/presign-upload`,
-    {
-      filename: file.name,
-      contentType,
-      sizeBytes: file.size,
-    },
-  );
+  const { data: presigned } = await apiClient.post<PresignedUploadResponse>(presignPath, {
+    filename: file.name,
+    contentType,
+    sizeBytes: file.size,
+  });
 
   const putHeaders: Record<string, string> = {
     ...presigned.headers,
@@ -63,10 +60,22 @@ export async function uploadCompanyFile(companyId: UUID, file: File): Promise<Fi
   }
 
   const { data: verified } = await apiClient.post<FileView>(
-    `/companies/${companyId}/files/${presigned.fileId}/verify`,
+    `${verifyBasePath}/${presigned.fileId}/verify`,
   );
 
   return verified;
+}
+
+export async function uploadCompanyFile(companyId: UUID, file: File): Promise<FileView> {
+  return uploadPresigned(
+    `/companies/${companyId}/files/presign-upload`,
+    `/companies/${companyId}/files`,
+    file,
+  );
+}
+
+export async function uploadAccountFile(file: File): Promise<FileView> {
+  return uploadPresigned('/account/files/presign-upload', '/account/files', file);
 }
 
 export async function getCompanyFileDownloadUrl(

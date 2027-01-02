@@ -34,6 +34,7 @@ export const auditEntityLabels: Record<string, string> = {
 export const auditActionsByEntity: Record<string, Record<string, string>> = {
   "USER": {
     "USER_REGISTERED": "Đăng ký tài khoản",
+    "USER_PROFILE_UPDATED": "Cập nhật thông tin cá nhân",
     "USER_REACTIVATED": "Mở khóa tài khoản",
     "USER_SUSPENDED": "Khóa tài khoản",
     "LOGIN": "Đăng nhập",
