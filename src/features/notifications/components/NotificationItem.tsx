@@ -1,4 +1,4 @@
-import { Bell, Check, ExternalLink, FileText, Gavel, Truck, Users } from 'lucide-react';
+import { Bell, Check, ExternalLink, FileText, Gavel, Link2, Truck, Users } from 'lucide-react';
 import { formatDateTime } from '@shared/utils/format';
 import type { NotificationView } from '../types';
 import { NotificationMenu } from './NotificationMenu';
@@ -20,8 +20,12 @@ export function NotificationItem({ item, now, busy, canOpen, onOpen, onRead }: {
   item: NotificationView; now: number; busy: boolean; canOpen: boolean; onOpen: () => void; onRead: () => void;
 }) {
   const unread = !item.readAt;
-  const Icon = item.type.startsWith('TRIP_') || item.type.startsWith('TRANSPORT_') ? Truck : item.type.startsWith('SUPPLY_') ? Gavel
-    : item.type.startsWith('COMPANY_') ? Users : item.type.startsWith('AI_') ? FileText : Bell;
+  const Icon = item.type.startsWith('TRIP_') || item.type.startsWith('TRANSPORT_') ? Truck
+    : item.type.startsWith('SUPPLY_') ? Gavel
+      : item.type.startsWith('MAPPING_') ? Link2
+        : item.type.startsWith('COMPANY_') || item.type.startsWith('WORKSPACE_') ? Users
+          : item.type.startsWith('AI_') || item.type.startsWith('CERTIFICATE_') || item.type.startsWith('JOURNAL_') ? FileText
+            : Bell;
   const actions = [
     ...(unread ? [{ label: 'Đánh dấu là đã đọc', Icon: Check, disabled: busy, onSelect: onRead }] : []),
     ...(canOpen ? [{ label: 'Mở bản ghi', Icon: ExternalLink, disabled: busy, onSelect: onOpen }] : []),
