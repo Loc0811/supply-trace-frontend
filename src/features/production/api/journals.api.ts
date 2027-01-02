@@ -21,7 +21,7 @@ export function useJournals(companyId: string, cycleId: string, page: number) {
     retry: false,
     queryFn: async ({ signal }) => {
       const { data } = await apiClient.get<PageResponse<JournalView>>(journalPath(companyId, cycleId), {
-        params: { page, size: 5, sort: 'createdAt,desc' }, signal,
+        params: { page, size: 5 }, signal,
       });
       return data;
     },
@@ -53,7 +53,7 @@ export function journalVersions(companyId: string, typeId: string) {
       for (let page = 0; page < 20; page++) {
         const { data } = await apiClient.get<PageResponse<ActivityTypeVersion>>(
           `/companies/${companyId}/activity-types/${typeId}/versions`,
-          { params: { page, size: 100, sort: 'versionNumber,desc' }, signal },
+          { params: { page, size: 100 }, signal },
         );
         data.content.forEach((version) => versions.set(version.id, version));
         if (page + 1 >= data.totalPages) return [...versions.values()];
@@ -144,6 +144,9 @@ export function useJournalMutation(companyId: string, cycleId: string) {
       const { status, detail, errors } = parseApiError(error);
       if (status === 400 && errors.length) return;
       const review = change.action === 'approve' || change.action === 'reject';
+      if (status === 409 && detail.includes('newer version')) {
+        void client.invalidateQueries({ queryKey: ['company', companyId, 'activity-types'] });
+      }
       if (status === 409 || status === 404) {
         void client.invalidateQueries({ queryKey });
         void client.invalidateQueries({ queryKey: ['company', companyId, 'production-cycles'], exact: true });
@@ -151,6 +154,7 @@ export function useJournalMutation(companyId: string, cycleId: string) {
       useUiStore.getState().toastError(status === 403
         ? review ? 'Bạn không có quyền duyệt nhật ký.' : 'Bạn không có quyền ghi hoặc gửi nhật ký.'
         : status === 409 && detail.includes('read-only') ? 'Chu kỳ đã đóng. Bạn chỉ có thể xem nhật ký.'
+        : status === 409 && detail.includes('newer version') ? 'Mẫu hoạt động vừa có phiên bản mới. Biểu mẫu đã được cập nhật theo bản mới nhất.'
         : status === 409 ? 'Trạng thái nhật ký đã thay đổi. Vui lòng kiểm tra lại bản mới nhất.'
         : status === 404 ? 'Không tìm thấy chu kỳ, nhật ký hoặc mẫu hoạt động.'
         : status === 422 && detail.includes('inactive') ? 'Loại hoạt động đã ngừng sử dụng.'

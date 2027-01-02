@@ -173,6 +173,8 @@ function RevisionHistory({ companyId, journalId, activities, onClose }: {
 }
 
 export function JournalReviewPanel({ companyId, journal, active, activities, templates, onRevise }: Props) {
+  const canSubmitJournal = useAuthStore((state) => state.hasCompanyPermission('COMPANY:journal.submit'));
+  const canApproveJournal = useAuthStore((state) => state.hasCompanyPermission('COMPANY:journal.approve'));
   const [historyOpen, setHistoryOpen] = useState(false);
   const mutation = useJournalMutation(companyId, journal.productionCycleId);
   const [note, setNote] = useState('');
@@ -216,8 +218,8 @@ export function JournalReviewPanel({ companyId, journal, active, activities, tem
       onClose={() => setHistoryOpen(false)} />}
     {!active ? <p className="mt-5 text-sm text-on-surface-variant">Chu kỳ đã đóng. Nhật ký chỉ được xem.</p> : !showPublished &&
       <div className="mt-6">
-        {status === 'DRAFT' ? <Button className="min-h-11 w-full" loading={busy} onClick={() => review('submit')}>Gửi duyệt</Button>
-          : status === 'SUBMITTED' ? <>
+        {status === 'DRAFT' ? canSubmitJournal ? <Button className="min-h-11 w-full" loading={busy} onClick={() => review('submit')}>Gửi duyệt</Button> : null
+          : status === 'SUBMITTED' ? canApproveJournal ? <>
             <FormField id="journal-note" label="Ý kiến kiểm tra" error={noteError}>
               <textarea id="journal-note" className={controlClassName} rows={2} maxLength={2000} disabled={busy}
                 placeholder="Ghi rõ nội dung cần sửa nếu trả lại bản ghi." value={note}
@@ -229,7 +231,7 @@ export function JournalReviewPanel({ companyId, journal, active, activities, tem
               <Button className="min-h-11" disabled={busy} loading={busy && mutation.variables?.action === 'approve'}
                 onClick={() => review('approve')}>Phê duyệt</Button>
             </div>
-          </> : <>
+          </> : <p role="status" className="text-sm text-on-surface-variant">Đang chờ người có quyền duyệt nhật ký kiểm tra.</p> : canSubmitJournal ? <>
             {published ? <>
               <p className="mb-3 text-sm text-on-surface-variant">Nhật ký đã được phê duyệt và công bố. Chỉ tạo bản đính chính khi phát hiện sai sót.</p>
               <Button variant="secondary" className="border border-outline-variant bg-white! px-3! py-2! enabled:hover:bg-surface!"
@@ -238,7 +240,7 @@ export function JournalReviewPanel({ companyId, journal, active, activities, tem
             {template?.activity.status !== 'ACTIVE' && <p className="mt-3 text-sm text-on-surface-variant">
               {template ? 'Loại hoạt động đã ngừng sử dụng.' : 'Chưa tải được mẫu gốc để tạo bản sửa.'}
             </p>}
-          </>}
+          </> : null}
       </div>}
   </section>;
 }

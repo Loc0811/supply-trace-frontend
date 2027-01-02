@@ -1,6 +1,15 @@
 import { parseApiError } from '@core/api/problem';
 
 const businessMessages: Record<string, string> = {
+  'Search query is too long.': 'Từ khóa tìm kiếm tối đa 254 ký tự.',
+  'Leave the current company before requesting to join another.': 'Bạn đã thuộc một công ty. Hãy kiểm tra lại trạng thái tài khoản.',
+  'Choose another employee.': 'Vui lòng chọn một nhân viên khác để nhận quyền sở hữu.',
+  'An ownership transfer is already pending.': 'Đã có yêu cầu chuyển quyền đang chờ xử lý. Hãy hủy hoặc chờ yêu cầu đó kết thúc.',
+  'Recipient must be an active employee in this company.': 'Người nhận phải là nhân viên đang hoạt động trong công ty. Vui lòng chọn lại.',
+  'Ownership transfer is no longer pending.': 'Yêu cầu chuyển quyền này đã được xử lý. Danh sách sẽ được cập nhật lại.',
+  'Ownership transfer has expired.': 'Yêu cầu chuyển quyền đã hết hạn. Chủ sở hữu cần gửi yêu cầu mới.',
+  'Company ownership has changed.': 'Chủ sở hữu công ty đã thay đổi. Vui lòng kiểm tra lại thông tin.',
+  'Company must be active.': 'Chỉ có thể chuyển quyền khi công ty đang hoạt động.',
   'Role name must not be blank.': 'Tên vai trò không được để trống.',
   'Default Company Owner role cannot be edited.': 'Vai trò Chủ sở hữu mặc định không thể chỉnh sửa.',
   'Company owner must retain the default owner role.': 'Chủ sở hữu công ty phải giữ vai trò Chủ sở hữu mặc định.',

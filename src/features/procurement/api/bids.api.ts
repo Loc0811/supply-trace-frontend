@@ -13,8 +13,6 @@ export function useSupplyBids(scope: OrderScope, orderId: string, page: number, 
     queryKey: [...key(scope), 'detail', orderId, 'bids', page], retry: false, enabled,
     queryFn: async ({ signal }) => {
       const params = new URLSearchParams({ page: String(page), size: '10' });
-      params.append('sort', 'createdAt,desc');
-      params.append('sort', 'id,desc');
       return (await apiClient.get<PageResponse<SupplyBid>>(`${path(scope, orderId)}/bids`, { signal, params })).data;
     },
   });

@@ -8,6 +8,7 @@ export interface PageResponse<T> {
   size: number;
   totalElements: number;
   totalPages: number;
+  totalCapped?: boolean;
 }
 
 export interface PageParams {
@@ -22,6 +23,7 @@ export interface FieldErrorItem {
 }
 
 export interface ProblemDetail {
+  code?: string;
   type?: string;
   title?: string;
   status: number;

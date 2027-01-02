@@ -1,14 +1,16 @@
+import { parseApiError } from '@core/api/problem';
+import { useAuthStore } from '@core/auth/auth.store';
+import { Button, Pagination, Table, type TableColumn } from '@shared/components';
+import { IconButton } from '@shared/components/IconButton';
+import { formatCurrencyVnd, formatDateTime } from '@shared/utils/format';
+import { Eye } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useAuthStore } from '@core/auth/auth.store';
-import { parseApiError } from '@core/api/problem';
-import { Button, Pagination, Table, type TableColumn } from '@shared/components';
-import { formatCurrencyVnd, formatDateTime } from '@shared/utils/format';
 import { useMyTransportInvitations } from '../api/selection.api';
 import { useTripError } from '../api/trips.api';
+import { MarketRoutePreview, MarketRouteSummary } from '../components/MarketRoutePreview';
 import { TransportInvitationActions } from '../components/TransportInvitationPanel';
 import { TransportMarketList } from '../components/TransportMarketList';
-import { MarketRoutePreview, MarketRouteSummary } from '../components/MarketRoutePreview';
 import { TripDialog } from '../components/TripForm';
 import { invitationStatuses, type TransportInvitation } from '../types';
 
@@ -39,8 +41,8 @@ function DirectInvitations({ companyId }: { companyId: string }) {
     { key: 'price', title: 'Giá trọn chuyến', className: 'whitespace-nowrap', render: (i) => formatCurrencyVnd(i.offeredPrice) },
     { key: 'expiry', title: 'Hạn phản hồi', className: 'whitespace-nowrap', render: (i) => formatDateTime(i.expiresAt) },
     { key: 'state', title: 'Trạng thái', className: 'whitespace-nowrap', render: (i) => invitationStatuses[i.status === 'PENDING' && Date.parse(i.expiresAt) <= Date.now() ? 'EXPIRED' : i.status] ?? i.status },
-    { key: 'actions', title: 'Thao tác', className: 'min-w-52', render: (i) => <div className="flex flex-wrap gap-2">
-      <Button variant="secondary" onClick={() => setViewing(i)}>Xem lộ trình</Button>
+    { key: 'actions', title: 'Thao tác', className: "", render: (i) => <div className="flex flex-wrap gap-2">
+      <IconButton label={"Xem lộ trình"} variant={'neutral'} onClick={() => setViewing(i)}><Eye aria-hidden="true" /></IconButton>
       <TransportInvitationActions scope={{ kind: 'ops', companyId }} invitation={i} />
     </div> },
   ];

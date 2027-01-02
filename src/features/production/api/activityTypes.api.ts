@@ -1,7 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@core/api/client';
 import { getSessionVersion } from '@core/api/tokens';
 import type { PageResponse } from '@shared/types/common';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ActivityType, ActivityTypeVersion } from '../types';
 
 const path = (companyId: string) => `/companies/${companyId}/activity-types`;
@@ -16,7 +16,7 @@ export function useActivityTypes(companyId: string) {
       const types = new Map<string, ActivityType>();
       for (let page = 0; page < 20; page++) {
         const { data } = await apiClient.get<PageResponse<ActivityType>>(path(companyId), {
-          params: { page, size: 100, sort: 'code,asc' }, signal,
+          params: { page, size: 100 }, signal,
         });
         data.content.forEach((item) => types.set(item.id, item));
         if (page + 1 >= data.totalPages) return [...types.values()];
@@ -35,10 +35,21 @@ export function useActivityVersion(companyId: string, typeId: string, page = 0) 
     queryFn: async ({ signal }) => {
       const { data } = await apiClient.get<PageResponse<ActivityTypeVersion>>(
         `${path(companyId)}/${typeId}/versions`,
-        { params: { page, size: 1, sort: 'versionNumber,desc' }, signal },
+        { params: { page, size: 1 }, signal },
       );
       return data;
     },
+  });
+}
+
+export function useActivityVersions(companyId: string, typeId: string, page: number) {
+  return useQuery({
+    queryKey: [...versionsKey(companyId, typeId), 'history', page],
+    enabled: !!typeId,
+    retry: false,
+    queryFn: async ({ signal }) => (await apiClient.get<PageResponse<ActivityTypeVersion>>(
+      `${path(companyId)}/${typeId}/versions`, { params: { page, size: 10 }, signal },
+    )).data,
   });
 }
 

@@ -1,19 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Search } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { useAuthStore } from '@core/auth/auth.store';
 import { getSessionVersion } from '@core/api/tokens';
+import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
 import { Button } from '@shared/components/Button';
 import { Input } from '@shared/components/Input';
 import { LoadingSpinner } from '@shared/components/LoadingSpinner';
 import { Pagination } from '@shared/components/Pagination';
-import { useWorkspaceCompanyName, useWorkspaceDiscovery } from '../api/workspace.queries';
+import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
+import { useServerPagination } from '@shared/hooks/useServerPagination';
+import { ArrowLeft, Search } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useWorkspaceAccessSync } from '../api/useWorkspaceAccessSync';
 import { workspaceError } from '../api/workspace.errors';
-import { WorkspaceJoinForm } from '../components/WorkspaceJoinForm';
+import { useWorkspaceCompanyName, useWorkspaceDiscovery } from '../api/workspace.queries';
 import { WorkspaceDiscoveryCard } from '../components/WorkspaceDiscoveryCard';
 import { WorkspaceInfoDialog } from '../components/WorkspaceInfoDialog';
+import { WorkspaceJoinForm } from '../components/WorkspaceJoinForm';
 import { WorkspaceQueryError } from '../components/WorkspaceQueryError';
 import { WorkspaceSentRequests } from '../components/WorkspaceSentRequests';
 import type { WorkspaceDiscoveryItem } from '../types';
@@ -25,8 +27,9 @@ export function WorkspaceFindPage() {
   const companyId = actor?.company?.companyId ?? '';
   const companyName = useWorkspaceCompanyName(companyId);
   const [draft, setDraft] = useState('');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(0);
+  const debounced = useDebouncedValue(draft.trim(), 350);
+  const search = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(debounced) ? debounced.toLowerCase() : debounced;
+  const [page, setPage] = useServerPagination(search);
   const [requestsPage, setRequestsPage] = useState(0);
   const [requestsOpen, setRequestsOpen] = useState(false);
   const [joinTarget, setJoinTarget] = useState<JoinTarget>(null);
@@ -63,18 +66,13 @@ export function WorkspaceFindPage() {
       <Button variant="secondary" className="min-h-11" aria-haspopup="dialog" aria-expanded={requestsOpen} aria-controls={requestsOpen ? 'workspace-sent-requests-dialog' : undefined}
         onClick={() => { setRequestsPage(0); setRequestsOpen(true); }}>Yêu cầu đã gửi</Button>
     </header>
-    <form role="search" aria-label="Tìm kiếm không gian" onSubmit={(event) => {
-      event.preventDefault();
-      const value = draft.trim();
-      setPage(0);
-      setSearch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value.toLowerCase() : value);
-    }} className="grid min-w-0 gap-4 rounded-md border border-outline-variant bg-surface-container-low p-5 sm:grid-cols-[minmax(0,1fr)_138px]">
+    <div role="search" aria-label="Tìm kiếm không gian" className="grid min-w-0 gap-4 rounded-md border border-outline-variant bg-surface-container-low p-5">
       <div className="relative min-w-0">
-        <Input type="search" aria-label="Tên, mã workspace hoặc công ty chủ quản" placeholder="Nhập tên, mã workspace hoặc công ty chủ quản" value={draft} onChange={(event) => setDraft(event.target.value)} className="min-h-11! py-2.5! ps-11 text-sm!" />
+        <Input type="search" maxLength={100} aria-label="Tên, mã workspace hoặc công ty chủ quản" placeholder="Nhập tên, mã workspace hoặc công ty chủ quản" value={draft} onChange={(event) => setDraft(event.target.value)} className="min-h-11! py-2.5! ps-11 text-sm!" />
         <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-3.5 text-on-surface-variant" />
       </div>
-      <Button type="submit" className="min-h-11">Tìm kiếm</Button>
-    </form>
+      
+    </div>
     <section aria-labelledby="workspace-featured-heading" className="mt-5">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <h2 id="workspace-featured-heading" className="text-xl font-bold">{search ? 'Kết quả tìm kiếm' : 'Không gian tiêu biểu'}</h2>

@@ -9,3 +9,5 @@ export interface NotificationView {
   createdAt: string;
   readAt: string | null;
 }
+
+export interface NotificationFeed { items: NotificationView[]; nextCursor: string | null; hasMore: boolean }

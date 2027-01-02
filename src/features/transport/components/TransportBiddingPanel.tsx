@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
-import { useIsMutating } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
-import { getSessionVersion } from '@core/api/tokens';
 import { createIdempotencyKey } from '@core/api/idempotency';
 import { parseApiError } from '@core/api/problem';
+import { getSessionVersion } from '@core/api/tokens';
 import { useUiStore } from '@core/ui/ui.store';
-import { Button, ConfirmModal, Input, Table, type TableColumn } from '@shared/components';
+import { Button, ConfirmModal, DateTimePicker, Table, type TableColumn } from '@shared/components';
+import { IconButton } from '@shared/components/IconButton';
 import { formatCurrencyVnd, formatDateTime } from '@shared/utils/format';
+import { useIsMutating } from '@tanstack/react-query';
+import { Gavel } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import { useTransportBids, useTransportSelectionMutation } from '../api/selection.api';
 import { tripError, useTripError } from '../api/trips.api';
 import type { TransportBid, TransportBidRevision, TripScope, TripView } from '../types';
@@ -52,7 +54,7 @@ export function TransportBiddingPanel({ scope, trip, selected = false }: { scope
     { key: 'status', title: 'Trạng thái', className: 'whitespace-nowrap', render: (b) => bidStatuses[b.status] ?? b.status },
     { key: 'history', title: 'Lịch sử', render: (b) => <TransportBidHistory revisions={b.revisions} /> },
     { key: 'actions', title: 'Thao tác', render: (b) => canAward && b.status === 'SUBMITTED' && b.revisions.some((r) => r.current)
-      ? <Button variant="secondary" disabled={busy || bids.isFetching} onClick={() => setChoosingId(b.id)}>Chọn nhà xe</Button> : null },
+      ? <IconButton label={"Chọn nhà xe"} variant={'neutral'} disabled={busy || bids.isFetching} onClick={() => setChoosingId(b.id)}><Gavel aria-hidden="true" /></IconButton> : null },
   ];
   return <section className="mt-6 overflow-hidden rounded-md border border-outline-variant bg-white">
     <header className="flex flex-wrap items-center justify-between gap-4 p-5"><div>
@@ -68,7 +70,7 @@ export function TransportBiddingPanel({ scope, trip, selected = false }: { scope
         onError: (e, _, session) => { if (session !== getSessionVersion()) return; if (parseApiError(e).status === 400) form.setError('deadline', { message: 'Kiểm tra hạn báo giá.' }, { shouldFocus: true }); else report(e, session); },
       });
     })}>
-      <Input label="Hạn báo giá mới" required type="datetime-local" disabled={busy} hint="Giờ Việt Nam (GMT+7)" {...form.register('deadline', { validate: (v) => !!v && Date.parse(v + '+07:00') > Date.now() || 'Chọn hạn trong tương lai.' })} error={form.formState.errors.deadline?.message} />
+      <Controller name={'deadline'} control={form.control} rules={{ validate: (v) => !!v && Date.parse(v + '+07:00') > Date.now() || 'Chọn hạn trong tương lai.' }} render={({ field }) => <DateTimePicker {...field} label="Hạn báo giá mới" required disabled={busy} hint="Giờ Việt Nam (GMT+7)" error={form.formState.errors.deadline?.message} />} />
       <Button type="submit" disabled={busy} loading={mutation.isPending && mutation.variables?.suffix === 'open-bidding'}>{elapsed ? 'Gia hạn nhận giá' : trip.status === 'BIDDING_CLOSED' ? 'Mở lại đấu thầu' : 'Mở đấu thầu'}</Button>
     </form>}
     <Table caption="Nhà xe tham gia đấu thầu" columns={columns} dataSource={rows} rowKey={(b) => b.id}

@@ -1,24 +1,27 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@core/api/client';
 import { parseApiError } from '@core/api/problem';
 import { getSessionVersion } from '@core/api/tokens';
 import { getCompanyFileDownloadUrl } from '@core/api/upload';
 import type { PageResponse } from '@shared/types/common';
+import type { ListQuery } from '@shared/utils/listQuery';
+import { cleanQuery } from '@shared/utils/listQuery';
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import type { CertificateInput, CertificateView } from '../types';
 
 const path = (companyId: string) => `/companies/${companyId}/certificates`;
 const certificatesKey = (companyId: string) => ['company', companyId, 'certificates'] as const;
 
-export function useCertificates(companyId: string) {
+export function useCertificates(companyId: string, enabled = true) {
   return useQuery({
-    queryKey: certificatesKey(companyId),
+    queryKey: certificatesKey(companyId), enabled: !!companyId && enabled,
     retry: false,
     queryFn: async ({ signal }) => {
-      // Search and review status filters need all pages because the API only accepts Pageable.
+      // Complete list is retained for small certificate pickers and resuming an existing AI revision.
       const certificates = new Map<string, CertificateView>();
       for (let page = 0; page < 20; page++) {
         const { data } = await apiClient.get<PageResponse<CertificateView>>(path(companyId), {
-          params: { page, size: 100, sort: 'createdAt,desc' }, signal,
+          params: { page, size: 100 }, signal,
         });
         data.content.forEach((item) => certificates.set(item.id, item));
         if (page + 1 >= data.totalPages) return [...certificates.values()];
@@ -38,6 +41,7 @@ function useCertificateMutation<T>(companyId: string, mutationFn: (change: T) =>
       if (session !== getSessionVersion()) return;
       await client.cancelQueries({ queryKey });
       if (session !== getSessionVersion()) return;
+      client.setQueryData([...queryKey, 'detail', saved.id], saved);
       client.setQueryData<CertificateView[]>(queryKey, (items = []) => items.some((item) => item.id === saved.id)
         ? items.map((item) => item.id === saved.id ? saved : item)
         : [saved, ...items]);
@@ -75,8 +79,8 @@ export function useCertificateAction(companyId: string, certificateId: string) {
   });
 }
 
-export async function certificateFileUrl(companyId: string, fileId: string) {
-  const { downloadUrl } = await getCompanyFileDownloadUrl(companyId, fileId);
+export async function certificateFileUrl(companyId: string, fileId: string, disposition: 'inline' | 'attachment' = 'inline') {
+  const { downloadUrl } = await getCompanyFileDownloadUrl(companyId, fileId, disposition);
   const url = new URL(downloadUrl);
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Đường dẫn tệp không hợp lệ.');
   return url.href;
@@ -89,7 +93,7 @@ export function useCertificatePdf(companyId: string, fileId: string) {
     retry: false,
     queryFn: async ({ signal }) => {
       const url = await certificateFileUrl(companyId, fileId);
-      // Storage serves attachments. Fetch without credentials for an inline preview.
+      // Fetch without credentials to build a local PDF preview.
       const response = await fetch(url, { credentials: 'omit', signal }).catch((error) => {
         if (signal.aborted) throw error;
         return null; // Cross-origin reads may be blocked even when direct download works.
@@ -102,4 +106,18 @@ export function useCertificatePdf(companyId: string, fileId: string) {
       return file.slice(0, file.size, 'application/pdf');
     },
   });
+}
+
+export function useCertificatePage(companyId: string, params: ListQuery & { scope?: string; sortDir?: string }) {
+  return useQuery({ queryKey: [...certificatesKey(companyId), 'page', params], enabled: !!companyId, retry: false,
+    queryFn: async ({ signal }) => (await apiClient.get<PageResponse<CertificateView>>(path(companyId), { params: cleanQuery({ page: 0, size: 10, ...params }), signal })).data,
+  });
+}
+
+export function useCertificateSnapshot(companyId: string, certificate?: CertificateView) {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (certificate) client.setQueryData([...certificatesKey(companyId), 'detail', certificate.id], certificate);
+  }, [client, companyId, certificate]);
+  return useQuery({ queryKey: [...certificatesKey(companyId), 'detail', certificate?.id ?? ''], queryFn: skipToken, initialData: certificate });
 }

@@ -1,20 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, ChevronDown, ChevronRight, Plus, Search, SlidersHorizontal } from 'lucide-react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '@core/auth/auth.store';
-import { useUiStore } from '@core/ui/ui.store';
-import { useWorkspaceList } from '@features/workspaces';
-import { Button, Input, LoadingSpinner, Pagination, Select, Table, type TableColumn } from '@shared/components';
+import { Button, DatePicker, Input, Pagination, Select, Table, type TableColumn } from '@shared/components';
+import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
 import { formatQuantity } from '@shared/utils/format';
-import { normalizeSearchText } from '@shared/utils/search';
+import { readPage } from '@shared/utils/listQuery';
+import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, ChevronDown, ChevronRight, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useOrderError, useOrderProduct, useSupplyOrders } from '../api/orders.api';
 import { OrderDetails, OrderStatus } from '../components/OrderDetails';
 import { SupplyOrderForm } from '../components/SupplyOrderForm';
 import { orderStatuses, selectionMethods, shippingOptions, type OrderScope, type SupplyOrder } from '../types';
 
-const pageSize = 7;
+const pageSize = 10;
 const statusTabs = Object.entries({ '': 'Tất cả', ...orderStatuses });
-const dateKey = new Intl.DateTimeFormat('sv-SE');
 const deliveryDate = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const filterButton = 'min-h-11 rounded-md! border border-outline-strong bg-white! enabled:hover:bg-surface! aria-expanded:bg-primary-container!';
 const options = (all: string, values: Record<string, string>) => [
@@ -25,18 +23,10 @@ const options = (all: string, values: Record<string, string>) => [
 export function SupplyOrdersPage() {
   const { workspaceId } = useParams();
   const companyId = useAuthStore((state) => state.actor?.company?.companyId);
-  const hasDistribution = useAuthStore((state) => !!state.actor?.bundles.includes('DISTRIBUTION'));
-  const workspaces = useWorkspaceList(hasDistribution && companyId ? companyId : '');
-  const canManage = hasDistribution && workspaces.isSuccess && workspaces.data.some((item) =>
-    item.id === workspaceId && item.ownerCompanyId === companyId);
+  const canManage = useAuthStore((state) => Boolean(workspaceId && state.hasWorkspacePermission(workspaceId, 'WORKSPACE:order.manage')));
   const [params, setParams] = useSearchParams();
   const orderId = params.get('order');
-  const createRequested = hasDistribution && params.has('create') && !orderId;
-  const creating = canManage && createRequested;
-
-  useEffect(() => {
-    if (workspaces.error) useUiStore.getState().toastError('Không tải được thông tin không gian.');
-  }, [workspaces.error]);
+  const creating = canManage && params.has('create') && !orderId;
 
   useEffect(() => {
     document.getElementById('main-content')?.scrollTo({ top: 0 });
@@ -52,18 +42,10 @@ export function SupplyOrdersPage() {
     else next.delete('order');
     setParams(next, { replace: true });
   }
-  if (createRequested && workspaces.isPending) {
-    return <LoadingSpinner label="Đang tải thông tin không gian..." />;
-  }
   if (creating) return <SupplyOrderForm key={key} scope={scope} onClose={() => finish()} onSaved={finish} />;
-  return <>
-    {workspaces.isError && <Button className="mb-4" variant="secondary" onClick={() => void workspaces.refetch()}>
-      Tải lại thông tin không gian
-    </Button>}
-    {orderId
-      ? <OrderDetails key={`${key}:${orderId}`} scope={scope} orderId={orderId} canManage={canManage} onBack={() => finish()} />
-      : <OrderList key={key} scope={scope} canManage={canManage} />}
-  </>;
+  return orderId
+    ? <OrderDetails key={`${key}:${orderId}`} scope={scope} orderId={orderId} canManage={canManage} onBack={() => finish()} />
+    : <OrderList key={key} scope={scope} canManage={canManage} />;
 }
 
 function OrderList({ scope, canManage }: { scope: OrderScope; canManage: boolean }) {
@@ -82,40 +64,24 @@ function OrderList({ scope, canManage }: { scope: OrderScope; canManage: boolean
   const sort = params.get('sort');
   const [filtersOpen, setFiltersOpen] = useState(!!method || !!shipping);
   const [dateOpen, setDateOpen] = useState(!!deadline);
-  const query = useSupplyOrders(scope);
+  const q = useDebouncedValue(search.trim());
+  const page = readPage(params.get('page'));
+  const dayStart = deadline ? new Date(deadline + 'T00:00:00') : null;
+  const validDay = dayStart && Number.isFinite(dayStart.getTime());
+  const dayEnd = validDay ? new Date(dayStart) : null;
+  if (dayEnd) { dayEnd.setDate(dayEnd.getDate() + 1); dayEnd.setMilliseconds(-1); }
+  const query = useSupplyOrders(scope, { q, page, size: pageSize, status: status || undefined, selectionMethod: method || undefined, shippingResponsibility: shipping || undefined,
+    deliveryDeadlineFrom: validDay ? dayStart.toISOString() : deadline || undefined, deliveryDeadlineTo: dayEnd?.toISOString(),
+    sortBy: sort === 'asc' ? 'delivery_deadline_asc' : sort === 'desc' ? 'delivery_deadline_desc' : 'created_desc' });
   const { message, canRetry } = useOrderError(query.error);
-  const orders = useMemo(() => {
-    const byId = new Map<string, SupplyOrder>();
-    for (const page of query.data?.pages ?? []) {
-      for (const order of page.content) byId.set(order.id, order);
-    }
-    return [...byId.values()];
-  }, [query.data?.pages]);
+  const orders = query.data?.content ?? [], rows = orders;
   const product = useOrderProduct(scope, orders);
-  const term = normalizeSearchText(search);
-  const matching = orders.filter((order) => {
-    if (method && order.selectionMethod !== method) return false;
-    if (shipping && order.shippingResponsibility !== shipping) return false;
-    if (deadline && (!order.deliveryDeadline || dateKey.format(new Date(order.deliveryDeadline)) !== deadline)) return false;
-    if (!term) return true;
-    const { code, name } = product(order);
-    return normalizeSearchText([order.code, code, name].join(' ')).includes(term);
-  });
-  const filtered = matching.filter((order) => !status || order.status === status);
-  if (sort) filtered.sort((a, b) => {
-    if (!a.deliveryDeadline || !b.deliveryDeadline) return Number(!a.deliveryDeadline) - Number(!b.deliveryDeadline);
-    return (Date.parse(a.deliveryDeadline) - Date.parse(b.deliveryDeadline)) * (sort === 'desc' ? -1 : 1);
-  });
-  const totalPages = Math.ceil(filtered.length / pageSize);
-  const requested = Number(params.get('page'));
-  const page = Number.isSafeInteger(requested) && requested > 0 ? Math.min(requested, Math.max(0, totalPages - 1)) : 0;
-  const start = page * pageSize;
-  const rows = filtered.slice(start, start + pageSize);
+  const totalPages = query.data?.totalPages ?? 0, start = page * pageSize;
   const SortIcon = sort === 'desc' ? ArrowDown : sort === 'asc' ? ArrowUp : ArrowUpDown;
 
   function update(key: string, value: string) {
     const next = new URLSearchParams(params);
-    next.delete('page');
+    if (key !== 'page') next.delete('page');
     if (key === 'reset') {
       for (const field of ['method', 'shipping', 'deadline']) next.delete(field);
     } else if (value) next.set(key, value);
@@ -167,13 +133,13 @@ function OrderList({ scope, canManage }: { scope: OrderScope; canManage: boolean
           onClick={() => update('status', value)}>
           {label}
           <span className={`min-w-[30px] rounded-md px-2 py-1 text-xs leading-[15px] ${status === value ? 'bg-primary-container' : 'bg-surface-container-high'}`}>
-            {query.isPending || query.isError ? '—' : value ? matching.filter((order) => order.status === value).length : matching.length}
+            {query.isPending || query.isError ? '—' : value === status ? query.data?.totalElements ?? 0 : '—'}
           </span>
         </button>)}
       </div>
       <div className="flex flex-wrap items-center gap-3 px-4 py-5 sm:px-6">
         <div className="relative mr-auto w-full md:max-w-[420px]">
-          <Input aria-label="Tìm đơn" type="search" placeholder="Tìm theo mã đơn hoặc sản phẩm"
+          <Input aria-label="Tìm đơn" type="search" maxLength={100} placeholder="Tìm theo mã đơn hoặc sản phẩm"
             value={search} onChange={(e) => update('q', e.target.value)} className="h-11 min-h-11! pl-11 text-sm!" />
           <Search size={18} className="pointer-events-none absolute top-3.5 left-3.5 text-on-surface-variant" aria-hidden="true" />
         </div>
@@ -183,7 +149,7 @@ function OrderList({ scope, canManage }: { scope: OrderScope; canManage: boolean
           onClick={() => setFiltersOpen(!filtersOpen)}><SlidersHorizontal size={18} />Bộ lọc{(method || shipping) && ' •'}<ChevronDown size={14} /></Button>
       </div>
       {(dateOpen || filtersOpen || deadline || method || shipping) && <div className="flex flex-wrap items-end gap-4 px-4 pb-5 sm:px-6">
-        {dateOpen && <Input type="date" label="Ngày giao hàng" value={deadline} onChange={(e) => update('deadline', e.target.value)} />}
+        {dateOpen && <DatePicker label="Ngày giao hàng" value={deadline} onChange={(nextValue) => update('deadline', nextValue)} />}
         {filtersOpen && <>
           <Select label="Hình thức" placeholder="" options={options('Tất cả hình thức', selectionMethods)}
             value={method} onChange={(e) => update('method', e.target.value)} />
@@ -197,13 +163,11 @@ function OrderList({ scope, canManage }: { scope: OrderScope; canManage: boolean
           max-sm:[&_thead]:sr-only max-sm:[&_table]:block max-sm:[&_tbody]:block max-sm:[&_tbody_tr]:grid max-sm:[&_tbody_tr]:grid-cols-2 max-sm:[&_tbody_tr]:items-center max-sm:[&_tbody_tr]:gap-2 max-sm:[&_tbody_tr]:p-4
           max-sm:[&_td]:w-auto max-sm:[&_td]:min-w-0 max-sm:[&_td]:p-0! max-sm:[&_td:only-child]:col-span-2"
         loading={query.isPending} error={message} onRetry={canRetry ? () => void query.refetch() : undefined}
-        emptyText={query.hasNextPage ? 'Chưa tìm thấy đơn trong dữ liệu đã tải.' : orders.length ? 'Không tìm thấy đơn phù hợp.' : 'Chưa có đơn cung cấp.'} />
+        emptyText={'Chưa có đơn cung cấp phù hợp.'} />
       {query.isSuccess && <footer className="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-6 [&>div]:mt-0 [&>div]:flex-wrap">
         <p role="status" className="text-sm text-on-surface-variant">
-          {rows.length ? `Hiển thị ${start + 1}–${start + rows.length} trong ${filtered.length} đơn` : '0 đơn'}
-          {query.hasNextPage && ' đã tải'}
+          {rows.length ? `Hiển thị ${start + 1}–${start + rows.length} trong ${query.data?.totalElements ?? 0} đơn` : '0 đơn'}
         </p>
-        {query.hasNextPage && <Button variant="secondary" loading={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>Tải thêm đơn</Button>}
         <Pagination page={page} totalPages={totalPages} onPageChange={(next) => update('page', next ? String(next) : '')} />
       </footer>}
     </section>

@@ -1,3 +1,5 @@
+import { cleanQuery, listQueryError } from '@shared/utils/listQuery';
+import type { ListQuery } from '@shared/utils/listQuery';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@core/api/client';
 import { getSessionVersion } from '@core/api/tokens';
@@ -8,20 +10,10 @@ import type { BatchChange, BatchOrderSummary, BatchView } from '../types';
 const key = (companyId: string) => ['company', companyId, 'batches'] as const;
 const path = (companyId: string) => `/companies/${companyId}/batches`;
 
-export function useSupplierBatches(companyId: string) {
+export function useSupplierBatches(companyId: string, params: ListQuery = {}) {
   return useQuery({
-    queryKey: [...key(companyId), 'list'], enabled: !!companyId, retry: false,
-    queryFn: async ({ signal }) => {
-      const items = new Map<string, BatchView>();
-      for (let page = 0; page < 20; page++) {
-        const params = new URLSearchParams({ page: String(page), size: '100' });
-        params.append('sort', 'createdAt,desc'); params.append('sort', 'id,desc');
-        const { data } = await apiClient.get<PageResponse<BatchView>>(path(companyId), { signal, params });
-        data.content.forEach((item) => items.set(item.id, item));
-        if (page + 1 >= data.totalPages) return [...items.values()];
-      }
-      throw new Error('Chưa tải được đầy đủ danh sách lô. Vui lòng thử lại.');
-    },
+    queryKey: [...key(companyId), 'list', params], enabled: !!companyId, retry: false,
+    queryFn: async ({ signal }) => (await apiClient.get<PageResponse<BatchView>>(path(companyId), { params: cleanQuery({ page: 0, size: 10, ...params }), signal, paramsSerializer: { indexes: null } })).data,
   });
 }
 
@@ -49,7 +41,6 @@ export function useSaveBatch(companyId: string, batchId: string) {
       await client.cancelQueries({ queryKey: detail });
       if (session !== getSessionVersion()) return;
       client.setQueryData(detail, saved);
-      client.setQueryData<BatchView[]>([...key(companyId), 'list'], (items) => items?.map((b) => b.id === saved.id ? saved : b));
       void client.invalidateQueries({ queryKey: [...key(companyId), 'list'] });
       void client.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'company' && q.queryKey[1] === companyId
         && q.queryKey[2] === 'workspace' && q.queryKey.includes('batches') });
@@ -61,6 +52,7 @@ export function useSaveBatch(companyId: string, batchId: string) {
 }
 
 export function batchError(error: unknown) {
+  const listError = listQueryError(error); if (listError) return listError;
   const { status, detail } = parseApiError(error);
   if (status === 403) return 'Bạn không có quyền xem hoặc chuẩn bị lô hàng này.';
   if (status === 404) return 'Không tìm thấy lô, chu kỳ hoặc chứng nhận thuộc công ty này.';
@@ -95,21 +87,10 @@ export function useBatchOrder(companyId: string, orderId: string, workspaceIds: 
   });
 }
 
-export function useWorkspaceBatches(companyId: string, workspaceId: string) {
+export function useWorkspaceBatches(companyId: string, workspaceId: string, params: ListQuery = {}) {
   return useQuery({
-    queryKey: ['company', companyId, 'workspace', workspaceId, 'batches', 'list'],
-    enabled: !!companyId && !!workspaceId, retry: false,
-    queryFn: async ({ signal }) => {
-      const items = new Map<string, BatchView>();
-      for (let page = 0; page < 20; page++) {
-        const params = new URLSearchParams({ page: String(page), size: '100' });
-        const { data } = await apiClient.get<PageResponse<BatchView>>(
-          `/workspaces/${workspaceId}/batches`, { signal, params });
-        data.content.forEach((item) => items.set(item.id, item));
-        if (page + 1 >= data.totalPages) return [...items.values()];
-      }
-      throw new Error('Chưa tải được đầy đủ danh sách lô của không gian.');
-    },
+    queryKey: ['company', companyId, 'workspace', workspaceId, 'batches', 'list', params], enabled: !!companyId && !!workspaceId, retry: false,
+    queryFn: async ({ signal }) => (await apiClient.get<PageResponse<BatchView>>('/workspaces/'+workspaceId+'/batches', { params: cleanQuery({ page: 0, size: 10, ...params }), signal, paramsSerializer: { indexes: null } })).data,
   });
 }
 

@@ -26,11 +26,14 @@ export const workspacePermissionNames: Record<string, string> = {
   'WORKSPACE:settings.manage': 'Quản lý thiết lập không gian',
 };
 
+export const ownerOnlyWorkspacePermissions = new Set(['WORKSPACE:settings.manage']);
+
 export function validateWorkspaceCeiling(partner: WorkspacePartner, ownerCompanyId: string, selected: string[], catalog: WorkspacePermissionDefinition[]) {
   if (partner.status !== 'ACTIVE') return 'Chỉ có thể chỉnh giới hạn quyền cho công ty đang hoạt động.';
   if (!Array.isArray(partner.permissions)) return 'Chưa tải được giới hạn quyền hiện tại. Vui lòng tải lại trước khi chỉnh sửa.';
   if (selected.length > 100) return 'Chỉ được chọn tối đa 100 quyền.';
   if (partner.company_id === ownerCompanyId && !selected.includes('WORKSPACE:settings.manage')) return 'Công ty chủ quản phải giữ quyền quản lý thiết lập không gian.';
+  if (partner.company_id !== ownerCompanyId && selected.some((code) => ownerOnlyWorkspacePermissions.has(code))) return 'Quyền quản lý thiết lập không gian chỉ dành riêng cho công ty chủ quản.';
   if (selected.some((code) => !catalog.some((permission) => permission.scope === 'WORKSPACE' && permission.code === code))) return 'Có quyền không còn trong danh mục hiện tại. Vui lòng bỏ các quyền không còn khả dụng trước khi lưu.';
   if (catalog.some((permission) => selected.includes(permission.code) && !partner.permissions.includes(permission.code)
     && !hasRequiredBundle(permission, partner.bundles))) return 'Danh sách quyền khả dụng đã thay đổi. Vui lòng kiểm tra lại lựa chọn.';

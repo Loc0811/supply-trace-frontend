@@ -10,7 +10,8 @@ import { stompManager } from '@core/realtime/stompClient';
 
 export function App() {
   const queryClient = useQueryClient();
-  const publicTrace = useLocation().pathname.startsWith('/trace/');
+  const pathname = useLocation().pathname.replace(/\/+$/, '');
+  const publicPage = pathname.startsWith('/trace/') || ['/forgot-password', '/reset-password', '/verify-email'].includes(pathname);
   useEffect(() => {
     const clear = () => { void queryClient.cancelQueries(); queryClient.clear(); stompManager.disconnect(); };
     window.addEventListener(AUTH_LOGOUT_EVENT, clear);
@@ -18,7 +19,7 @@ export function App() {
   }, [queryClient]);
   return (
     <>
-      {publicTrace ? <AppRouter isBootstrapping={false} /> : <SessionRouter />}
+      {publicPage ? <AppRouter isBootstrapping={false} /> : <SessionRouter />}
       <ToastContainer />
     </>
   );

@@ -10,9 +10,9 @@ import { formatDate } from '@shared/utils/format';
 import { batchError, useSaveBatch } from '../api/batches.api';
 import type { BatchView } from '../types';
 
-export function BatchPreparationForm({ companyId, batch, unit, onBusyChange, onDirtyChange, disabled = false }: {
+export function BatchPreparationForm({ companyId, batch, unit, onBusyChange, onDirtyChange, disabled = false, readOnly = false }: {
   companyId: string; batch: BatchView; unit?: { code: string; allowsFraction: boolean }; onBusyChange: (busy: boolean) => void;
-  onDirtyChange?: (dirty: boolean) => void; disabled?: boolean;
+  onDirtyChange?: (dirty: boolean) => void; disabled?: boolean; readOnly?: boolean;
 }) {
   const cycles = useProductionCycles(companyId);
   const certificates = useCertificates(companyId);
@@ -97,8 +97,8 @@ export function BatchPreparationForm({ companyId, batch, unit, onBusyChange, onD
       if (session === getSessionVersion() && mounted.current) setSaving(false);
     }
   })}>
-    <fieldset disabled={saving || disabled || !canPrepare} className="grid min-w-0 gap-5 sm:grid-cols-2">
-      <Select label="Chu kỳ sản xuất" placeholder="Chưa gắn chu kỳ" options={cycleOptions} disabled={saving || disabled || !canPrepare || !cycles.isSuccess}
+    <fieldset disabled={saving || disabled || readOnly || !canPrepare} className="grid min-w-0 gap-5 sm:grid-cols-2">
+      <Select label="Chu kỳ sản xuất" placeholder="Chưa gắn chu kỳ" options={cycleOptions} disabled={saving || disabled || readOnly || !canPrepare || !cycles.isSuccess}
         {...register('cycle', { validate: (v) => {
           if (!canPrepare) return true;
           if (!v) return !batch.productionCycleId || 'Không thể xóa chu kỳ đã gắn. Hãy chọn chu kỳ khác.';
@@ -118,7 +118,7 @@ export function BatchPreparationForm({ companyId, batch, unit, onBusyChange, onD
     {cycles.isPending && <LoadingSpinner label="Đang tải chu kỳ..." />}
     {cycles.isError && <Button variant="secondary" onClick={() => void cycles.refetch()}>Tải lại chu kỳ</Button>}
     {!canPrepare && <p className="text-sm text-on-surface-variant">Chu kỳ và số lượng chỉ được chỉnh sửa khi lô ở trạng thái Chuẩn bị.</p>}
-    <fieldset disabled={saving || disabled || !canCertificates || !certificates.isSuccess} className="min-w-0 space-y-3"
+    <fieldset disabled={saving || disabled || readOnly || !canCertificates || !certificates.isSuccess} className="min-w-0 space-y-3"
       aria-describedby={errors.certificates ? id + '-certificates-error' : undefined}>
       <legend className="mb-3 text-lg font-semibold">Chứng nhận của lô</legend>
       <p className="text-sm text-on-surface-variant">Chỉ chọn chứng nhận Cung cấp / Sản xuất đã công bố, phê duyệt và còn hiệu lực. Tối đa 50 chứng nhận.</p>
@@ -139,8 +139,9 @@ export function BatchPreparationForm({ companyId, batch, unit, onBusyChange, onD
     {certificates.isError && batch.certificateRevisionIds.length > 0 && <p className="text-sm wrap-anywhere text-on-surface-variant">
       Các phiên bản đã gắn vào lô vẫn được giữ nguyên. Mã phiên bản {batch.certificateRevisionIds.join(', ')}
     </p>}
-    {!canCertificates && <p className="text-sm text-on-surface-variant">Lô này chỉ được xem thông tin.</p>}
-    {canCertificates && <footer className="flex justify-end border-t border-outline-variant pt-5">
+    {readOnly ? <p className="text-sm text-on-surface-variant">Bạn chỉ có quyền xem thông tin lô.</p>
+      : !canCertificates && <p className="text-sm text-on-surface-variant">Lô này chỉ được xem thông tin.</p>}
+    {canCertificates && !readOnly && <footer className="flex justify-end border-t border-outline-variant pt-5">
       <Button type="submit" loading={saving} disabled={saving || disabled}>Lưu chuẩn bị lô</Button>
     </footer>}
   </form>;

@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AUTH_ME_QUERY_KEY } from '@core/auth/useBootstrapAuth';
 import { useAuthStore } from '@core/auth/auth.store';
@@ -8,7 +9,7 @@ import { getSessionVersion } from '@core/api/tokens';
 export function useCompanyContext() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  return async () => {
+  return useCallback(async () => {
     const version = getSessionVersion();
     await queryClient.invalidateQueries({ queryKey: AUTH_ME_QUERY_KEY }, { throwOnError: true });
     if (version !== getSessionVersion()) return false;
@@ -17,5 +18,5 @@ export function useCompanyContext() {
     useAuthStore.getState().setActor(actor);
     if (actor.company) navigate('/home/dashboard', { replace: true });
     return Boolean(actor.company);
-  };
+  }, [queryClient, navigate]);
 }

@@ -1,4 +1,6 @@
 import { Button } from '@shared/components/Button';
+import { useEffect } from 'react';
+import { useAuthStore } from '@core/auth/auth.store';
 import { Link, useLocation } from 'react-router-dom';
 import { AuthLayout } from '../components/AuthLayout';
 import { Input } from '@shared/components/Input';
@@ -6,6 +8,9 @@ import { useLogin } from '../api/useLogin';
 
 export function LoginPage() {
   const location = useLocation();
+  useEffect(() => {
+    if (location.state?.notice === useAuthStore.getState().loginNotice) useAuthStore.setState({ loginNotice: null });
+  }, [location.state?.notice]);
   const { form, onSubmit, errorRef } = useLogin();
   const { register, formState: { errors, isSubmitting } } = form;
 
@@ -26,6 +31,7 @@ export function LoginPage() {
             required error={errors.email?.message} />
           <Input {...register('password')} id="login-password" label="Mật khẩu" type="password" autoComplete="current-password"
             maxLength={72} placeholder="Nhập mật khẩu của bạn" required error={errors.password?.message} />
+          <Link to="/forgot-password" className="-mt-3 self-end text-sm font-semibold text-link hover:underline">Quên mật khẩu?</Link>
           <Button variant="auth" className="mt-1 md:mt-5" type="submit" loading={isSubmitting} loadingText="Đang đăng nhập…">Đăng nhập</Button>
         </fieldset>
       </form>

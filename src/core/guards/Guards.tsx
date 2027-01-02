@@ -25,6 +25,7 @@ interface AuthGuardProps {
 
 export function AuthGuard({ isLoading = false, redirectTo = '/login' }: AuthGuardProps) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const loginNotice = useAuthStore((s) => s.loginNotice);
   const userId = useAuthStore((s) => s.actor?.user.id);
   // Keep the return path scoped to the account that was viewing this route.
   const previousUserId = useRef(userId);
@@ -35,7 +36,7 @@ export function AuthGuard({ isLoading = false, redirectTo = '/login' }: AuthGuar
 
   if (isLoading) return <LoadingSpinner fullScreen label="Đang tải phiên làm việc..." />;
   if (!isAuthenticated) {
-    return <Navigate to={redirectTo} state={{ from: { ...location, userId: previousUserId.current } }} replace />;
+    return <Navigate to={redirectTo} state={loginNotice ? { notice: loginNotice } : { from: { ...location, userId: previousUserId.current } }} replace />;
   }
 
   return <Outlet />;

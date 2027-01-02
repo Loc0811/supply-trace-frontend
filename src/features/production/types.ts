@@ -44,7 +44,7 @@ export type JournalData = Record<string, string | number | boolean | null>;
 
 export interface JournalInput {
   activityTypeVersionId: string;
-  occurredAt: string;
+  occurredAt?: string;
   data: JournalData;
   status: 'DRAFT' | 'SUBMITTED';
   fileIds: string[];

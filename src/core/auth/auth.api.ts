@@ -1,5 +1,5 @@
 import { apiClient } from '@core/api/client';
-import type { ActorContext, LoginPayload, RegisterPayload, Tokens, UserView } from './auth.types';
+import type { ActorContext, LoginPayload, RegisterPayload, Tokens, UpdateProfilePayload, UserView } from './auth.types';
 
 export const authApi = {
   async register(payload: RegisterPayload): Promise<UserView> {
@@ -21,6 +21,11 @@ export const authApi = {
     const { data } = await apiClient.get<ActorContext>('/auth/me', {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
+    return data;
+  },
+
+  async updateProfile(payload: UpdateProfilePayload): Promise<UserView> {
+    const { data } = await apiClient.patch<UserView>('/auth/me', payload);
     return data;
   },
 };

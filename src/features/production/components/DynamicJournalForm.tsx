@@ -1,13 +1,14 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Paperclip, X } from 'lucide-react';
 import { parseApiError } from '@core/api/problem';
 import { getSessionVersion } from '@core/api/tokens';
 import { uploadCompanyFile } from '@core/api/upload';
 import { useUiStore } from '@core/ui/ui.store';
 import { Button, FormField, Input, LoadingSpinner, Select } from '@shared/components';
+import { DatePicker } from '@shared/components/DatePicker';
 import { controlClassName } from '@shared/components/formStyles';
-import { formatFileSize } from '@shared/utils/format';
+import { formatDateTime, formatFileSize } from '@shared/utils/format';
+import { useQuery } from '@tanstack/react-query';
+import { Paperclip, X } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { journalVersions, useJournalMutation } from '../api/journals.api';
 import type { ActivityField, ActivityType, CycleView, JournalData, JournalInput, JournalView } from '../types';
 
@@ -23,11 +24,6 @@ interface Props {
 }
 
 interface Evidence { id: string; name: string }
-
-function localTime(timestamp?: string) {
-  const date = timestamp ? new Date(timestamp) : new Date();
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
 
 function inputError(file: File) {
   if (!file.size || file.name.length > 255) return 'Tệp phải có nội dung và tên không quá 255 ký tự.';
@@ -51,6 +47,7 @@ function JournalField({ field, value, onChange, error }: {
     <textarea id={id} className={controlClassName} rows={3} required={field.required} value={value} onChange={update}
       maxLength={4000} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} />
   </FormField>;
+  if (field.type === 'date') return <DatePicker {...props} onChange={onChange} />;
   return <Input {...props} type={field.type} step={field.type === 'number' ? 'any' : undefined} onChange={update} />;
 }
 
@@ -59,10 +56,8 @@ export function DynamicJournalForm({ companyId, cycle, locationName, activities,
   const active = activities.filter((item) => item.status === 'ACTIVE');
   const [typeId, setTypeId] = useState(initialTypeId ?? (active.length === 1 ? active[0].id : ''));
   const activity = active.find((item) => item.id === typeId);
-  const versions = useQuery(journalVersions(companyId, typeId));
-  const [versionId, setVersionId] = useState(previous?.activityTypeVersionId ?? '');
-  const version = versions.data?.find((item) => item.id === versionId);
-  const [occurredAt, setOccurredAt] = useState(() => localTime(previous?.occurredAt));
+  const versions = useQuery({ ...journalVersions(companyId, typeId), staleTime: 0 });
+  const version = versions.data?.[0];
   const [values, setValues] = useState<JournalData>(previous?.data ?? {});
   const valueFor = (key: string) => Object.hasOwn(values, key) ? String(values[key] ?? '') : '';
   const [reason, setReason] = useState('');
@@ -80,17 +75,8 @@ export function DynamicJournalForm({ companyId, cycle, locationName, activities,
   }
 
   useEffect(() => {
-    if (!versionId && versions.data?.length) setVersionId(versions.data[0].id);
-  }, [versionId, versions.data]);
-  useEffect(() => {
     if (versions.error) useUiStore.getState().toastError('Không tải được phiên bản mẫu hoạt động.');
   }, [versions.error]);
-
-  function changeVersion(id: string) {
-    setVersionId(id);
-    setValues(id === previous?.activityTypeVersionId ? previous.data : {});
-    setErrors({});
-  }
 
   async function attach(batch: File[]) {
     if (!batch.length || busy) return;
@@ -121,7 +107,6 @@ export function DynamicJournalForm({ companyId, cycle, locationName, activities,
     const status = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'SUBMITTED' ? 'SUBMITTED' : 'DRAFT';
     const invalid: Record<string, string> = {};
     const data: JournalData = {};
-    if (!Number.isFinite(Date.parse(occurredAt))) invalid.occurredAt = 'Vui lòng chọn thời gian hoạt động.';
     if (journal?.publishedRevision && !reason.trim()) invalid.amendmentReason = 'Vui lòng nhập lý do đính chính.';
     for (const field of version.fieldSchema.fields) {
       const raw = valueFor(field.key);
@@ -145,7 +130,6 @@ export function DynamicJournalForm({ companyId, cycle, locationName, activities,
     }
     const input: JournalInput = {
       activityTypeVersionId: version.id, status, data, fileIds: files.map((file) => file.id),
-      occurredAt: previous && occurredAt === localTime(previous.occurredAt) ? previous.occurredAt : new Date(occurredAt).toISOString(),
       amendmentReason: reason.trim() || undefined,
     };
     const session = getSessionVersion();
@@ -172,20 +156,21 @@ export function DynamicJournalForm({ companyId, cycle, locationName, activities,
       <section className="min-w-0 rounded-md border border-outline-variant bg-white p-4 sm:p-6">
         <h2 className="mb-6 text-[19px] font-bold">Thông tin hoạt động</h2>
         <fieldset disabled={busy} className="grid min-w-0 gap-5">
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Select label="Loại hoạt động" required value={typeId} placeholder="Chọn loại hoạt động"
-              options={active.map((item) => ({ value: item.id, label: item.name }))}
-              onChange={(e) => { setTypeId(e.target.value); changeVersion(''); }} />
-            <Input type="datetime-local" label="Thời gian" required value={occurredAt}
-              onChange={(e) => { setOccurredAt(e.target.value); clearError('occurredAt'); }} error={errors.occurredAt} />
-          </div>
+          <Select label="Loại hoạt động" required value={typeId} placeholder="Chọn loại hoạt động"
+            options={active.map((item) => ({ value: item.id, label: item.name }))}
+            onChange={(e) => {
+              const nextTypeId = e.target.value;
+              setTypeId(nextTypeId);
+              setValues(nextTypeId === initialTypeId && previous ? previous.data : {});
+              setErrors({});
+            }} />
           {!active.length ? <p className="text-sm text-on-surface-variant">Chưa có loại hoạt động đang sử dụng.</p>
             : !typeId ? null : versions.isPending ? <LoadingSpinner /> : versions.isError
               ? <Button variant="secondary" onClick={() => void versions.refetch()}>Tải lại mẫu</Button>
               : !versions.data.length ? <p className="text-sm text-on-surface-variant">Loại hoạt động chưa có phiên bản. Hãy lưu mẫu trước khi ghi nhật ký.</p>
-              : versions.data.length > 1 && <Select label="Phiên bản mẫu" value={versionId} required
-                onChange={(e) => changeVersion(e.target.value)}
-                options={versions.data.map((item) => ({ value: item.id, label: `Phiên bản ${item.versionNumber}` }))} />}
+              : previous && version && version.id !== previous.activityTypeVersionId && (
+                <p className="text-sm text-on-surface-variant">Đang áp dụng phiên bản mới nhất của mẫu (Phiên bản {version.versionNumber}).</p>
+              )}
           {errors.activityTypeVersionId && <p role="alert" className="text-sm text-error">{errors.activityTypeVersionId}</p>}
           {version?.fieldSchema.fields.map((field) => <JournalField key={field.key} field={field}
             value={valueFor(field.key)}
@@ -224,13 +209,14 @@ export function DynamicJournalForm({ companyId, cycle, locationName, activities,
           {[
             ['Chu kỳ', cycle.name],
             ['Mẫu áp dụng', version && activity ? `${activity.name} • Bản ${version.versionNumber}` : 'Chưa chọn mẫu'],
+            ['Thời gian ghi nhận', previous ? formatDateTime(previous.occurredAt) : 'Tự động theo thời điểm tạo'],
             ['Minh chứng', `${files.length} tệp đã xác minh`],
           ].map(([label, value]) => <div key={label} className="py-5">
             <dt className="text-sm text-on-surface-variant">{label}</dt>
             <dd className="mt-2 text-[15px] font-bold wrap-anywhere">{value}</dd>
           </div>)}
         </dl>
-        <p className="text-sm leading-6 text-on-surface-variant">Kiểm tra thời gian và nội dung hoạt động trước khi nộp bản ghi cho người duyệt.</p>
+        <p className="text-sm leading-6 text-on-surface-variant">Kiểm tra nội dung hoạt động trước khi nộp bản ghi cho người duyệt.</p>
       </aside>
     </div>
   </form>;

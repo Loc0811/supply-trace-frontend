@@ -1,9 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
 import { parseApiError } from '@core/api/problem';
 import { getSessionVersion } from '@core/api/tokens';
 import { useUiStore } from '@core/ui/ui.store';
-import { Button, ConfirmModal, Input, Select, type SelectOption } from '@shared/components';
+import { Button, ConfirmModal, DatePicker, Input, Select, type SelectOption } from '@shared/components';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import { useSaveCycle } from '../api/production.api';
 import { cycleStatuses, productionTypes, type CycleView } from '../types';
 
@@ -40,7 +40,7 @@ export function CycleForm({ companyId, companyName, products, locations, cycle, 
   const titleId = useId();
   const save = useSaveCycle(companyId);
   const [confirmation, setConfirmation] = useState<Values | null>(null);
-  const { register, handleSubmit, watch, setError, formState: { errors } } = useForm<Values>({
+  const { control, register, handleSubmit, watch, setError, formState: { errors } } = useForm<Values>({
     defaultValues: {
       name: cycle?.name ?? '', productionType: cycle?.productionType ?? 'CROP',
       supplierProductId: cycle?.supplierProductId ?? '', locationId: cycle?.locationId ?? '',
@@ -138,14 +138,11 @@ export function CycleForm({ companyId, companyName, products, locations, cycle, 
               {...register('productionType', { required: 'Vui lòng chọn loại sản xuất.' })} />
             <Select label="Địa điểm" placeholder="" options={locationOptions}
               error={errors.locationId?.message} {...register('locationId')} />
-            <Input type="date" label="Ngày bắt đầu" required disabled={!!cycle} error={errors.startedOn?.message}
-              {...register('startedOn', { required: 'Vui lòng chọn ngày bắt đầu.', deps: cycle ? ['expectedEndOn', 'endedOn'] : ['expectedEndOn'] })} />
-            <Input type="date" label="Dự kiến kết thúc" min={start} error={errors.expectedEndOn?.message}
-              {...register('expectedEndOn', { validate: afterStart,
-                required: cycle?.expectedEndOn ? 'Chỉ có thể đổi ngày dự kiến đã lưu.' : false })} />
+            <Controller name={'startedOn'} control={control} rules={{ required: 'Vui lòng chọn ngày bắt đầu.', deps: cycle ? ['expectedEndOn', 'endedOn'] : ['expectedEndOn'] }} render={({ field }) => <DatePicker {...field} label="Ngày bắt đầu" required disabled={!!cycle} error={errors.startedOn?.message} />} />
+            <Controller name={'expectedEndOn'} control={control} rules={{ validate: afterStart,
+                required: cycle?.expectedEndOn ? 'Chỉ có thể đổi ngày dự kiến đã lưu.' : false }} render={({ field }) => <DatePicker {...field} label="Dự kiến kết thúc" min={start} error={errors.expectedEndOn?.message} />} />
             {cycle && <>
-              <Input type="date" label="Kết thúc thực tế" min={start} error={errors.endedOn?.message}
-                {...register('endedOn', { validate: afterStart, required: cycle.endedOn ? 'Chỉ có thể đổi ngày kết thúc đã lưu.' : false })} />
+              <Controller name={'endedOn'} control={control} rules={{ validate: afterStart, required: cycle.endedOn ? 'Chỉ có thể đổi ngày kết thúc đã lưu.' : false }} render={({ field }) => <DatePicker {...field} label="Kết thúc thực tế" min={start} error={errors.endedOn?.message} />} />
               <Select label="Trạng thái" placeholder="" error={errors.status?.message}
                 options={Object.entries(cycleStatuses).map(([value, label]) => ({ value, label }))}
                 {...register('status')} />

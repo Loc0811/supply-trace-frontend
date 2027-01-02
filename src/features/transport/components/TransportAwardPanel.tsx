@@ -1,14 +1,14 @@
-import { useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { getSessionVersion } from '@core/api/tokens';
 import { createIdempotencyKey } from '@core/api/idempotency';
 import { parseApiError } from '@core/api/problem';
+import { getSessionVersion } from '@core/api/tokens';
 import { useUiStore } from '@core/ui/ui.store';
-import { Button, Input, Select } from '@shared/components';
+import { Button, DateTimePicker, Input, Select } from '@shared/components';
 import { formatCurrencyVnd, formatDateTime } from '@shared/utils/format';
+import { useRef, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import { useTransportAwards, useTransportSelectionMutation } from '../api/selection.api';
 import { tripError, useTripError } from '../api/trips.api';
-import type { TripScope, TripView, TransportAward } from '../types';
+import type { TransportAward, TripScope, TripView } from '../types';
 import { TripDialog } from './TripForm';
 
 export function TransportAwardPanel({ scope, trip }: { scope: TripScope; trip: TripView }) {
@@ -51,7 +51,7 @@ function RevokeTransportForm({ scope, trip, award, onClose }: { scope: TripScope
       <fieldset disabled={mutation.isPending} className="space-y-5 p-5"><p className="text-sm text-on-surface-variant">Phân công xe và tài xế hiện tại sẽ kết thúc. Lịch sử nhà xe được giữ lại.</p>
         <Input label="Lý do thu hồi" required maxLength={2000} {...form.register('reason', { validate: (v) => !!v.trim() && v.trim().length <= 2000 || 'Nhập lý do từ 1 đến 2000 ký tự.' })} error={form.formState.errors.reason?.message} />
         <Select label="Cách chọn lại nhà xe" placeholder="" options={[{ value: 'OPEN_DIRECT', label: 'Mời nhà xe trực tiếp' }, { value: 'OPEN_FOR_BIDDING', label: 'Mở lại đấu thầu' }, { value: 'BIDDING_CLOSED', label: 'Chọn từ báo giá cũ' }]} {...form.register('mode', { deps: ['deadline'] })} />
-        {mode === 'OPEN_FOR_BIDDING' && <Input label="Hạn báo giá mới" required type="datetime-local" hint="Giờ Việt Nam (GMT+7)" {...form.register('deadline', { validate: (v, data) => data.mode !== 'OPEN_FOR_BIDDING' || !!v && Date.parse(v + '+07:00') > Date.now() || 'Chọn hạn trong tương lai.' })} error={form.formState.errors.deadline?.message} />}
+        {mode === 'OPEN_FOR_BIDDING' && <Controller name={'deadline'} control={form.control} rules={{ validate: (v, data) => data.mode !== 'OPEN_FOR_BIDDING' || !!v && Date.parse(v + '+07:00') > Date.now() || 'Chọn hạn trong tương lai.' }} render={({ field }) => <DateTimePicker {...field} label="Hạn báo giá mới" required hint="Giờ Việt Nam (GMT+7)" error={form.formState.errors.deadline?.message} />} />}
       </fieldset>
       <footer className="flex flex-wrap justify-between gap-3 border-t border-outline-variant p-5"><Button variant="secondary" disabled={mutation.isPending} onClick={onClose}>Hủy</Button><Button type="submit" loading={mutation.isPending}>Xác nhận thu hồi</Button></footer>
     </form>

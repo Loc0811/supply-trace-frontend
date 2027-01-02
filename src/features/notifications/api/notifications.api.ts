@@ -6,7 +6,7 @@ import { useAuthStore } from '@core/auth/auth.store';
 import { NOTIFICATIONS_QUERY_KEY } from '@core/realtime/useRealtimeSync';
 import { useUiStore } from '@core/ui/ui.store';
 import type { PageResponse } from '@shared/types/common';
-import type { NotificationView } from '../types';
+import type { NotificationFeed, NotificationView } from '../types';
 
 export const notificationKeys = {
   user: (userId: string) => [...NOTIFICATIONS_QUERY_KEY, userId] as const,
@@ -44,14 +44,11 @@ export function useUnreadNotifications(userId: string) {
 export function useInfiniteNotifications(userId: string, unreadOnly: boolean, size = 20) {
   const authenticated = useAuthStore((s) => s.isAuthenticated && s.actor?.user.id === userId);
   return useInfiniteQuery({
-    queryKey: notificationKeys.feed(userId, unreadOnly, size),
-    initialPageParam: 0,
-    queryFn: async ({ pageParam, signal }) => (await apiClient.get<PageResponse<NotificationView>>('/notifications', {
-      params: { unreadOnly, page: pageParam, size }, signal,
-    })).data,
-    getNextPageParam: (lastPage) => lastPage.page + 1 < lastPage.totalPages ? lastPage.page + 1 : undefined,
-    enabled: !!userId && authenticated,
-    retry: false,
+    queryKey: [...notificationKeys.feed(userId, unreadOnly, size), 'cursor'],
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam, signal }) => (await apiClient.get<NotificationFeed>('/notifications/feed', { params: { unreadOnly, cursor: pageParam ?? undefined, limit: size }, signal })).data,
+    getNextPageParam: (lastPage) => lastPage.hasMore ? lastPage.nextCursor ?? undefined : undefined,
+    enabled: !!userId && authenticated, retry: false,
   });
 }
 

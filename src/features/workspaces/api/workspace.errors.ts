@@ -1,6 +1,8 @@
+import { listQueryError } from '@shared/utils/listQuery';
 import { parseApiError } from '@core/api/problem';
 
 export function workspaceError(error: unknown, fallback = 'Chưa thể tải thông tin không gian. Vui lòng thử lại.') {
+  const listError = listQueryError(error); if (listError) return listError;
   const { status, detail, retryAfterSeconds } = parseApiError(error);
   if (status === 409 && detail === 'Employee is already assigned to this workspace.') return 'Nhân viên đã được thêm vào không gian. Vui lòng kiểm tra lại danh sách.';
   if (status === 422 && detail === 'Cannot assign an inactive role.') return 'Không thể gán vai trò đã ngừng hoạt động. Vui lòng chọn vai trò khác.';

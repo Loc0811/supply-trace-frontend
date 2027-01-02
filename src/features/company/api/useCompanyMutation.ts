@@ -6,6 +6,7 @@ import type { BundleCode } from '@shared/types/common';
 import type { UpdateCompanyPayload } from '../types';
 import { companyApi } from './company.api';
 import { companyKeys } from './company.queries';
+import { roleKeys } from './roles.api';
 
 type CompanyAction =
   | { type: 'profile'; payload: UpdateCompanyPayload }
@@ -28,14 +29,14 @@ export function useCompanyMutation(companyId: string) {
         if (version !== getSessionVersion()) return false;
         queryClient.setQueryData(companyKeys.detail(companyId), profile);
       }
-      const keys = action.type === 'bundle' ? [companyKeys.bundles(companyId), AUTH_ME_QUERY_KEY]
+      const keys = action.type === 'bundle' ? [companyKeys.bundles(companyId), roleKeys.list(companyId), AUTH_ME_QUERY_KEY]
         : action.type === 'review' || action.type === 'member' ? [companyKeys.members(companyId), companyKeys.requests(companyId)] : [];
       await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
       return version === getSessionVersion();
     },
     onError: async (error, action) => {
       if (action.type === 'bundle') {
-        await Promise.all([companyKeys.bundles(companyId), AUTH_ME_QUERY_KEY].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+        await Promise.all([companyKeys.bundles(companyId), roleKeys.list(companyId), AUTH_ME_QUERY_KEY].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
       }
       if (parseApiError(error).status === 409) {
         void queryClient.invalidateQueries({ queryKey: companyKeys.members(companyId) });

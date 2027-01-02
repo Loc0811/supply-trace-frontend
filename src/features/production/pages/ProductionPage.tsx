@@ -1,16 +1,19 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Plus, Search } from 'lucide-react';
 import { parseApiError } from '@core/api/problem';
 import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
 import { supplierProducts, useLocations, useProducts } from '@features/catalog';
 import { useCompanyQuery } from '@features/company';
 import { Button, Input, LoadingSpinner, Pagination, Select, Table, type TableColumn } from '@shared/components';
-import { normalizeSearchText } from '@shared/utils/search';
-import { useProductionCycles } from '../api/production.api';
-import { CycleForm } from '../components/CycleForm';
+import { IconButton } from '@shared/components/IconButton';
+import { useDebouncedValue } from '@shared/hooks/useDebouncedValue';
+import { useServerPagination } from '@shared/hooks/useServerPagination';
+import { listQueryError } from '@shared/utils/listQuery';
+import { ArrowLeft, Eye, Plus, Search } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useProductionCycle, useProductionCyclePage } from '../api/production.api';
 import { ActivityTypeList } from '../components/ActivityTypeList';
+import { CycleForm } from '../components/CycleForm';
 import { JournalList } from '../components/JournalList';
 import { cycleStatuses, productionTypes, type CycleStatus, type CycleView } from '../types';
 
@@ -49,29 +52,40 @@ export function ProductionPage({ view = 'cycles' }: { view?: 'cycles' | 'activit
 }
 
 function CompanyCycles({ companyId }: { companyId: string }) {
+  const canManageCycle = useAuthStore((state) => state.hasCompanyPermission('COMPANY:cycle.manage'));
   const companyName = useCompanyQuery(companyId).data?.name ?? 'Công ty của bạn';
-  const cycles = useProductionCycles(companyId);
   const products = useProducts(supplierProducts(companyId), null);
   const locations = useLocations(companyId);
   const [params, setParams] = useSearchParams();
   const selectedId = params.get('cycle');
   const journalTab = params.get('tab') === 'journals';
-  const selected = cycles.data?.find((item) => item.id === selectedId);
   const [form, setForm] = useState<'create' | CycleView | null>(null);
   const [search, setSearch] = useState('');
   const [productId, setProductId] = useState('');
   const [status, setStatus] = useState('');
-  const [page, setPage] = useState(0);
+  const q = useDebouncedValue(search.trim());
+  const [page, setPage] = useServerPagination({ q, status, productId });
+  const cycles = useProductionCyclePage(companyId, { q, status: status || undefined, supplierProductId: productId || undefined, page, size: pageSize }, !selectedId);
+  const detail = useProductionCycle(companyId, selectedId ?? '');
+  const selected = detail.data;
+  const detailError = detail.error;
   const forbidden = cycles.isError && parseApiError(cycles.error).status === 403;
   const lookupError = products.error ?? locations.error;
 
   useEffect(() => { setForm(null); }, [selectedId]);
   useEffect(() => {
-    if (cycles.error) useUiStore.getState().toastError(forbidden ? 'Bạn không có quyền xem chu kỳ sản xuất.' : 'Không tải được danh sách chu kỳ sản xuất.');
+    if (cycles.error) useUiStore.getState().toastError(listQueryError(cycles.error) ?? (forbidden ? 'Bạn không có quyền xem chu kỳ sản xuất.' : 'Không tải được danh sách chu kỳ sản xuất.'));
   }, [cycles.error, forbidden]);
   useEffect(() => {
     if (lookupError) useUiStore.getState().toastError('Không tải được danh mục sản phẩm hoặc địa điểm.');
   }, [lookupError]);
+
+  useEffect(() => {
+    if (detailError) {
+      const status = parseApiError(detailError).status;
+      useUiStore.getState().toastError(status === 403 ? 'Bạn không có quyền xem chu kỳ này.' : status === 404 ? 'Không tìm thấy chu kỳ trong công ty này.' : 'Chưa tải được chi tiết chu kỳ sản xuất.');
+    }
+  }, [detailError]);
 
   const productList = products.data?.items ?? [];
   const locationList = locations.data ?? [];
@@ -81,17 +95,9 @@ function CompanyCycles({ companyId }: { companyId: string }) {
   const productOptions = productList.map((item) => ({
     value: item.id, label: `${item.code} • ${item.name}`, disabled: item.status !== 'ACTIVE',
   }));
-  const term = normalizeSearchText(search);
-  const filtered = (cycles.data ?? []).filter((cycle) => {
-    if ((status && cycle.status !== status) || (productId && cycle.supplierProductId !== productId)) return false;
-    const product = productMap.get(cycle.supplierProductId);
-    return !term || normalizeSearchText(`${cycle.name} ${product?.code ?? ''} ${product?.name ?? ''}`).includes(term);
-  });
-  const totalPages = Math.ceil(filtered.length / pageSize);
-  const currentPage = Math.max(0, Math.min(page, totalPages - 1));
-  const start = currentPage * pageSize;
-  const rows = filtered.slice(start, start + pageSize);
-  const ready = cycles.isSuccess && products.isSuccess && locations.isSuccess;
+  const total = cycles.data?.totalElements ?? 0, totalPages = cycles.data?.totalPages ?? 0, currentPage = page;
+  const start = currentPage * pageSize, rows = cycles.data?.content ?? [];
+  const ready = (selectedId ? detail.isSuccess : cycles.isSuccess) && products.isSuccess && locations.isSuccess;
   const product = selected && productMap.get(selected.supplierProductId);
   const columns: TableColumn<CycleView>[] = [
     { key: 'name', title: 'Chu kỳ', className: 'min-w-44 wrap-anywhere', render: (item) => <>
@@ -104,11 +110,8 @@ function CompanyCycles({ companyId }: { companyId: string }) {
     { key: 'start', title: 'Bắt đầu', className: 'text-[13px] whitespace-nowrap', render: (item) => dateLabel(item.startedOn) },
     { key: 'expected', title: 'Dự kiến kết thúc', className: 'text-[13px] whitespace-nowrap', render: (item) => dateLabel(item.expectedEndOn) },
     { key: 'status', title: 'Trạng thái', className: 'w-40', render: (item) => <Status status={item.status} /> },
-    { key: 'actions', title: 'Thao tác', className: 'whitespace-nowrap', render: (item) =>
-      <Link to={`?cycle=${item.id}`} aria-label={`Chi tiết ${item.name}`}
-        className="inline-flex min-h-11 items-center gap-1 text-[13px] font-bold text-link hover:underline">
-        Chi tiết <ArrowRight size={14} aria-hidden="true" />
-      </Link> },
+    { key: 'actions', title: 'Thao tác', className: "whitespace-nowrap", render: (item) =>
+      <IconButton label={"Xem chi tiết"} variant={'neutral'} to={`?cycle=${item.id}`}><Eye aria-hidden="true" /></IconButton> },
   ];
 
   const tabClass = 'border-b-[3px] border-transparent py-3 font-semibold text-on-surface-variant aria-[current=page]:border-primary aria-[current=page]:font-bold aria-[current=page]:text-link';
@@ -134,17 +137,25 @@ function CompanyCycles({ companyId }: { companyId: string }) {
       </div>
   </>;
 
-  if (selectedId && cycles.isPending) return <LoadingSpinner label="Đang tải chu kỳ..." />;
-  if (selected && cycles.isSuccess && journalTab) return <JournalList key={selected.id} companyId={companyId}
+  if (selectedId && detail.isPending) return <LoadingSpinner label="Đang tải chu kỳ..." />;
+  if (selectedId && detail.isError) {
+    const status = parseApiError(detail.error).status;
+    return <div className="space-y-4">
+      <Link to="." className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-link hover:underline"><ArrowLeft size={16} aria-hidden="true" />Danh sách chu kỳ</Link>
+      <p role="status" className="text-sm text-on-surface-variant">{status === 403 ? 'Bạn không có quyền xem chu kỳ này.' : status === 404 ? 'Không tìm thấy chu kỳ trong công ty này.' : 'Chưa tải được chi tiết chu kỳ.'}</p>
+      {![403, 404].includes(status) && <Button variant="secondary" onClick={() => void detail.refetch()}>Tải lại chu kỳ</Button>}
+    </div>;
+  }
+  if (selected && detail.isSuccess && journalTab) return <JournalList key={selected.id} companyId={companyId}
     cycle={selected} locationName={locationName(selected)} renderHeader={renderHeader} />;
   return <>
     {lookupError && <Button variant="secondary" className="mb-4" onClick={() => {
       if (products.isError) void products.refetch();
       if (locations.isError) void locations.refetch();
     }}>Tải lại danh mục</Button>}
-    {selected && cycles.isSuccess ? <>
-      {renderHeader(<Button className="min-h-11 w-full sm:w-60" disabled={!ready}
-        onClick={() => setForm(selected)}>Chỉnh sửa chu kỳ</Button>)}
+    {selected && detail.isSuccess ? <>
+      {renderHeader(canManageCycle ? <Button className="min-h-11 w-full sm:w-60" disabled={!ready}
+        onClick={() => setForm(selected)}>Chỉnh sửa chu kỳ</Button> : null)}
       <div className="grid gap-6 md:grid-cols-2">
         <InfoCard title="Sản phẩm và vùng sản xuất" rows={[
           ['Sản phẩm cung cấp', product ? `${product.code} • ${product.name}` : '—'],
@@ -161,16 +172,15 @@ function CompanyCycles({ companyId }: { companyId: string }) {
           <h1 className="text-3xl font-bold">Chu kỳ sản xuất</h1>
           <p className="mt-3 text-[15px] wrap-anywhere text-on-surface-variant">{companyName} / Quản lý các chu kỳ sản xuất của công ty.</p>
         </div>
-        <Button className="min-h-11 w-full sm:w-[218px]" disabled={!ready} onClick={() => setForm('create')}>
+        {canManageCycle && <Button className="min-h-11 w-full sm:w-[218px]" disabled={!ready} onClick={() => setForm('create')}>
           <Plus size={16} aria-hidden="true" />Tạo chu kỳ
-        </Button>
+        </Button>}
       </header>
-      {selectedId && cycles.isSuccess && <p role="status" className="mb-4 text-sm text-on-surface-variant">Không tìm thấy chu kỳ trong công ty này.</p>}
       <section className="flex flex-col overflow-hidden rounded-md border border-outline-variant bg-white lg:min-h-[min(699px,calc(100dvh-240px))]">
         <div className="grid items-end gap-5 p-4 sm:p-6 md:grid-cols-[minmax(0,499fr)_minmax(0,288fr)_minmax(0,240fr)]">
           <div className="relative">
-            <Input type="search" label="Tìm chu kỳ" placeholder="Nhập tên chu kỳ hoặc sản phẩm" value={search} className="pl-11"
-              onChange={(event) => { setSearch(event.target.value); setPage(0); }} />
+            <Input type="search" maxLength={100} label="Tìm chu kỳ" placeholder="Nhập tên chu kỳ hoặc sản phẩm" value={search} className="pl-11"
+              onChange={(event) => { setSearch(event.target.value); }} />
             <Search size={17} aria-hidden="true" className="pointer-events-none absolute bottom-4 left-4 text-on-surface-variant" />
           </div>
           <Select label="Sản phẩm" placeholder="" value={productId} onChange={(event) => { setProductId(event.target.value); setPage(0); }}
@@ -185,7 +195,7 @@ function CompanyCycles({ companyId }: { companyId: string }) {
           emptyText={search || productId || status ? 'Không tìm thấy chu kỳ phù hợp.' : 'Chưa có chu kỳ sản xuất.'} />
         {cycles.isSuccess && <footer className="mt-auto flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6 [&>div]:mt-0 [&>div]:flex-wrap">
           <p role="status" className="text-sm text-on-surface-variant">
-            {filtered.length ? `Hiển thị ${start + 1}–${start + rows.length} trong ${filtered.length} chu kỳ` : '0 chu kỳ'}
+            {total ? `Hiển thị ${start + 1}–${start + rows.length} trong ${total} chu kỳ` : '0 chu kỳ'}
           </p>
           <Pagination page={currentPage} totalPages={totalPages} onPageChange={setPage} />
         </footer>}
@@ -201,7 +211,8 @@ function CompanyCycles({ companyId }: { companyId: string }) {
       onSaved={(saved) => { setForm(null); if (form === 'create') setParams({ cycle: saved.id }); }}
       onConflict={() => {
         setForm(null);
-        void cycles.refetch();
+        if (selectedId) void detail.refetch();
+        else void cycles.refetch();
         void products.refetch();
         void locations.refetch();
       }} />}

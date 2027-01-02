@@ -20,9 +20,9 @@ function formatMilli(value: bigint, unitCode?: string): string {
   return whole + (fraction ? ',' + fraction : '') + (unitCode ? ' ' + unitCode : '');
 }
 
-export function BatchReadiness({ companyId, batch, unit, disabled, dirty, order, onBusyChange }: {
+export function BatchReadiness({ companyId, batch, unit, disabled, dirty, order, readOnly = false, onBusyChange }: {
   companyId: string; batch: BatchView; unit?: { code: string; allowsFraction: boolean }; disabled: boolean; dirty: boolean;
-  order: ReturnType<typeof useBatchOrder>;
+  order: ReturnType<typeof useBatchOrder>; readOnly?: boolean;
   onBusyChange: (busy: boolean) => void;
 }) {
   const unitCode = unit?.code;
@@ -51,7 +51,7 @@ export function BatchReadiness({ companyId, batch, unit, disabled, dirty, order,
       && preparedMilli >= requestedMilli && preparedMilli * 10n <= requestedMilli * 11n);
   const canReady = batch.status === 'PREPARING' && cycleValid && certValid && quantityValid
     && !disabled && !dirty && !mutation.isPending && !order.isFetching && !cycles.isPending && !certificates.isPending;
-  if (batch.status !== 'PREPARING') return null;
+  if (batch.status !== 'PREPARING' || readOnly) return null;
 
   return <section className="space-y-4 rounded-md border border-outline-variant bg-surface p-4">
     <h3 className="text-lg font-semibold">Chốt lô sẵn sàng</h3>

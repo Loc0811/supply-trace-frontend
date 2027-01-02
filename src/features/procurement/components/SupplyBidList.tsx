@@ -1,24 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { useAuthStore } from '@core/auth/auth.store';
-import { getSessionVersion } from '@core/api/tokens';
 import { parseApiError } from '@core/api/problem';
+import { getSessionVersion } from '@core/api/tokens';
+import { useAuthStore } from '@core/auth/auth.store';
 import { useUiStore } from '@core/ui/ui.store';
 import { useWorkspaceList } from '@features/workspaces';
-import { Button, ConfirmModal, Input, LoadingSpinner, Pagination, Table, type TableColumn } from '@shared/components';
+import { Button, ConfirmModal, DateTimePicker, LoadingSpinner, Pagination, Table, type TableColumn } from '@shared/components';
 import { formatCurrencyVnd, formatDateTime } from '@shared/utils/format';
+import { useEffect, useRef, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import { bidError, useBidMutation, useSupplyBids } from '../api/bids.api';
 import { useSupplyCandidates } from '../api/invitations.api';
-import { SupplyBidForm } from './SupplyBidForm';
-import { BidHistoryDetails } from './BidHistoryDetails';
 import type { OrderScope, SupplyBid, SupplyOrder } from '../types';
+import { BidHistoryDetails } from './BidHistoryDetails';
+import { SupplyBidForm } from './SupplyBidForm';
 
 const statusLabels: Record<string, string> = { SUBMITTED: 'Đã nộp', WITHDRAWN: 'Đã rút', SELECTED: 'Đã chọn', NOT_SELECTED: 'Không được chọn' };
 const localTime = (v: string | null) => v ? new Date(Date.parse(v) + 7 * 3600_000).toISOString().slice(0, 16) : '';
 
 function ReopenBiddingForm({ scope, order }: { scope: OrderScope; order: SupplyOrder }) {
   const mutation = useBidMutation(scope, order.id);
-  const { register, handleSubmit, setError, formState: { errors } } = useForm({
+  const { control, handleSubmit, setError, formState: { errors } } = useForm({
     defaultValues: { bidDeadline: '', deliveryDeadline: localTime(order.deliveryDeadline) },
   });
   return <form noValidate className="space-y-5 rounded-md border border-outline-variant bg-white p-4 sm:p-6" onSubmit={handleSubmit((data) => {
@@ -43,15 +43,13 @@ function ReopenBiddingForm({ scope, order }: { scope: OrderScope; order: SupplyO
   })}>
     <h2 className="text-lg font-semibold">Mở lại thầu</h2>
     <fieldset disabled={mutation.isPending} className="grid gap-4 sm:grid-cols-2">
-      <Input label="Hạn nhận giá mới" required type="datetime-local"
-        {...register('bidDeadline', { deps: 'deliveryDeadline', validate: (v) =>
-          !!v && Date.parse(v + '+07:00') > Date.now() || 'Chọn hạn nhận giá trong tương lai.' })} error={errors.bidDeadline?.message} />
-      <Input label="Hạn giao hàng" type="datetime-local" required={!!order.deliveryDeadline}
-        {...register('deliveryDeadline', { validate: (v, data) => {
+      <Controller name={'bidDeadline'} control={control} rules={{ deps: 'deliveryDeadline', validate: (v) =>
+          !!v && Date.parse(v + '+07:00') > Date.now() || 'Chọn hạn nhận giá trong tương lai.' }} render={({ field }) => <DateTimePicker {...field} label="Hạn nhận giá mới" required error={errors.bidDeadline?.message} />} />
+      <Controller name={'deliveryDeadline'} control={control} rules={{ validate: (v, data) => {
           if (!v) return !order.deliveryDeadline || 'Hãy nhập hạn giao hàng mới.';
           if (Date.parse(v + '+07:00') <= Date.now()) return 'Chọn hạn giao hàng trong tương lai.';
           return !data.bidDeadline || v > data.bidDeadline || 'Hạn giao phải sau hạn nhận giá.';
-        } })} error={errors.deliveryDeadline?.message} />
+        } }} render={({ field }) => <DateTimePicker {...field} label="Hạn giao hàng" required={!!order.deliveryDeadline} error={errors.deliveryDeadline?.message} />} />
     </fieldset>
     <p className="text-sm text-on-surface-variant">Giờ Việt Nam (GMT+7). Các báo giá cũ và lịch sử điều chỉnh vẫn được giữ lại.</p>
     <Button type="submit" loading={mutation.isPending}>Mở lại thầu</Button>

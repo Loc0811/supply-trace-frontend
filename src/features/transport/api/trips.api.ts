@@ -1,3 +1,5 @@
+import { cleanQuery, listQueryError } from '@shared/utils/listQuery';
+import type { ListQuery } from '@shared/utils/listQuery';
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@core/api/client';
@@ -11,18 +13,10 @@ import type { TripCommand, TripEvent, TripScope, TripSummary, TripView } from '.
 export const tripKey = (s: TripScope) => ['company', s.companyId, 'transport', s.kind,
   s.kind === 'workspace' ? s.workspaceId : '', 'trips'] as const;
 export const tripPath = (s: TripScope) => s.kind === 'workspace' ? `/workspaces/${s.workspaceId}/trips` : '/trips';
-export function useTrips(scope: TripScope) {
+export function useTrips(scope: TripScope, params: ListQuery & { selectionMethod?: string } = {}) {
   return useQuery({
-    queryKey: [...tripKey(scope), 'list'], retry: false,
-    queryFn: async ({ signal }) => {
-      const items = new Map<string, TripSummary>();
-      for (let page = 0; page < 20; page++) {
-        const { data } = await apiClient.get<PageResponse<TripSummary>>(tripPath(scope), { signal, params: { page, size: 100 } });
-        data.content.forEach((t) => items.set(t.id, t));
-        if (page + 1 >= data.totalPages) return [...items.values()];
-      }
-      throw new Error('Chưa tải được đầy đủ danh sách chuyến.');
-    },
+    queryKey: [...tripKey(scope), 'list', params], enabled: true, retry: false,
+    queryFn: async ({ signal }) => (await apiClient.get<PageResponse<TripSummary>>(tripPath(scope), { params: cleanQuery({ page: 0, size: 10, ...params }), signal })).data,
   });
 }
 export function useTrip(scope: TripScope, id: string) {
@@ -39,6 +33,7 @@ export function useTripEvents(scope: TripScope, id: string, page: number, enable
   });
 }
 export function tripError(error: unknown) {
+  const listError = listQueryError(error); if (listError) return listError;
   const { status } = parseApiError(error);
   return status === 403 ? 'Bạn không có quyền thực hiện thao tác hoặc xem dữ liệu chuyến này.'
     : status === 404 ? 'Không tìm thấy chuyến hoặc dữ liệu trong phạm vi hiện tại.'

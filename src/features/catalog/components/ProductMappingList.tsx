@@ -1,8 +1,10 @@
-import { useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
 import { parseApiError } from '@core/api/problem';
 import { useUiStore } from '@core/ui/ui.store';
 import { LoadingSpinner, Table, type TableColumn } from '@shared/components';
+import { IconButton } from '@shared/components/IconButton';
+import { Eye } from 'lucide-react';
+import { useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useProductMappings } from '../api/mappings.api';
 import type { MappingScope, ProductMapping } from '../types';
 import { mappingStatus, ProductMappingReview } from './ProductMappingReview';
@@ -54,12 +56,9 @@ export function ProductMappingList({ workspaceName, hasSupply, canReview, ...sco
       render: (item) => item.status === 'PENDING'
         ? <span className="rounded-md bg-primary-container px-3 py-1.5 text-[13px] font-bold text-link">{mappingStatus[item.status]}</span>
         : mappingStatus[item.status] },
-    { key: 'actions', title: 'Thao tác', className: 'w-[17%] whitespace-nowrap',
-      render: (item) => <Link className="inline-flex min-h-11 items-center font-bold text-link hover:underline"
-        to={{ search: new URLSearchParams({ ...pageParams(page), mapping: item.id }).toString() }}>
-        {canReview && item.status === 'PENDING' ? 'Xem và duyệt'
-          : canReview && item.status === 'APPROVED' ? 'Ngừng liên kết' : 'Chi tiết'}
-      </Link> },
+    { key: 'actions', title: 'Thao tác', className: "whitespace-nowrap",
+      render: (item) => <IconButton label={canReview && item.status === 'PENDING' ? 'Xem và duyệt'
+          : canReview && item.status === 'APPROVED' ? 'Ngừng liên kết' : 'Chi tiết'} variant={'neutral'} to={{ search: new URLSearchParams({ ...pageParams(page), mapping: item.id }).toString() }}><Eye aria-hidden="true" /></IconButton> },
   ];
 
   return <>

@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { getSessionVersion } from '@core/api/tokens';
 import { parseApiError } from '@core/api/problem';
+import { uploadCompanyFile } from '@core/api/upload';
 import { useUiStore } from '@core/ui/ui.store';
-import { Button, Input, Select } from '@shared/components';
+import { Button, ImageUploadField, Input, Select } from '@shared/components';
 import { useSaveVehicle, vehicleError } from '../api/vehicles.api';
 import { vehicleStatuses, type VehicleChange, type VehicleView } from '../types';
 
@@ -13,7 +14,11 @@ export function VehicleForm({ companyId, vehicle, readOnly, onClose, onSaved, on
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const mutation = useSaveVehicle(companyId);
-  const busy = mutation.isPending;
+  const [imageFileId, setImageFileId] = useState<string | null>(vehicle?.imageFileId ?? null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(vehicle?.imageUrl ?? null);
+  const [clearImage, setClearImage] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const busy = mutation.isPending || uploadingImage;
   const title = readOnly ? 'Chi tiết phương tiện' : vehicle ? 'Chỉnh sửa phương tiện' : 'Thêm phương tiện';
   const { register, handleSubmit, setError, formState: { errors } } = useForm({
     defaultValues: { plateNumber: vehicle?.plateNumber ?? '', capacityKg: vehicle?.capacityKg == null ? '' : String(vehicle.capacityKg),
@@ -41,12 +46,14 @@ export function VehicleForm({ companyId, vehicle, readOnly, onClose, onSaved, on
       const plate = data.plateNumber.trim();
       const capacity = data.capacityKg.trim().replace(',', '.');
       let change: VehicleChange;
-      if (!vehicle) change = { input: { plateNumber: plate, ...(capacity ? { capacityKg: Number(capacity) } : {}) } };
+      if (!vehicle) change = { input: { plateNumber: plate, ...(capacity ? { capacityKg: Number(capacity) } : {}), ...(imageFileId ? { imageFileId } : {}) } };
       else {
-        const input: Partial<{ plateNumber: string; capacityKg: number; status: VehicleView['status'] }> = {};
+        const input: Partial<{ plateNumber: string; capacityKg: number; status: VehicleView['status']; imageFileId: string; clearImage: boolean }> = {};
         if (plate.toUpperCase().replace(/[\s.-]/g, '') !== vehicle.plateNumber) input.plateNumber = plate;
         if (capacity && Number(capacity) !== vehicle.capacityKg) input.capacityKg = Number(capacity);
         if (data.status !== vehicle.status) input.status = data.status;
+        if (clearImage && vehicle.imageFileId) input.clearImage = true;
+        else if (imageFileId && imageFileId !== vehicle.imageFileId) input.imageFileId = imageFileId;
         if (!Object.keys(input).length) { useUiStore.getState().toastInfo('Thông tin phương tiện chưa thay đổi.'); return; }
         change = { id: vehicle.id, input };
       }
@@ -71,7 +78,26 @@ export function VehicleForm({ companyId, vehicle, readOnly, onClose, onSaved, on
         },
       });
     })}>
-      <fieldset disabled={busy || readOnly} className="space-y-6 p-5 sm:p-8">
+      <fieldset disabled={mutation.isPending || readOnly} className="space-y-6 p-5 sm:p-8">
+        {!readOnly && <ImageUploadField
+          label="Hình ảnh phương tiện"
+          hint="Tùy chọn. Hỗ trợ JPG, PNG, WEBP tối đa 5 MB."
+          shape="landscape"
+          value={imagePreviewUrl}
+          disabled={mutation.isPending}
+          upload={(file) => uploadCompanyFile(companyId, file)}
+          onBusyChange={setUploadingImage}
+          onUploaded={(file, previewUrl) => {
+            setImageFileId(file.id);
+            setImagePreviewUrl(previewUrl);
+            setClearImage(false);
+          }}
+          onRemove={() => {
+            setImageFileId(null);
+            setImagePreviewUrl(null);
+            setClearImage(true);
+          }}
+        />}
         <Input label="Biển số xe" required maxLength={30} placeholder="Nhập biển số xe"
           {...register('plateNumber', { setValueAs: (v: string) => v.trim(), validate: (v) =>
             v.length <= 30 && /^[A-Z0-9]{3,30}$/.test(v.toUpperCase().replace(/[\s.-]/g, '')) || 'Nhập biển số từ 3 đến 30 ký tự chữ và số, có thể kèm dấu cách, chấm hoặc gạch nối.' })}
@@ -90,7 +116,7 @@ export function VehicleForm({ companyId, vehicle, readOnly, onClose, onSaved, on
       {readOnly && <p className="px-5 pb-5 text-sm text-on-surface-variant sm:px-8">Thông tin phương tiện đang ở chế độ xem.</p>}
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant p-5 sm:px-8">
         <Button variant="secondary" className="w-full sm:w-32" disabled={busy} onClick={onClose}>{readOnly ? 'Đóng' : 'Hủy'}</Button>
-        {!readOnly && <Button type="submit" className="w-full sm:w-auto sm:min-w-48" loading={busy}>{vehicle ? 'Lưu phương tiện' : 'Thêm phương tiện'}</Button>}
+        {!readOnly && <Button type="submit" className="w-full sm:w-auto sm:min-w-48" disabled={busy} loading={mutation.isPending}>{vehicle ? 'Lưu phương tiện' : 'Thêm phương tiện'}</Button>}
       </footer>
     </form>
   </dialog>;

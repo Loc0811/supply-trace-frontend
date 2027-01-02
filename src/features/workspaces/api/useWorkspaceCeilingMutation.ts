@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { getSessionVersion } from '@core/api/tokens';
 import { parseApiError } from '@core/api/problem';
 import { useAuthStore } from '@core/auth/auth.store';
+import { AUTH_ME_QUERY_KEY } from '@core/auth/useBootstrapAuth';
 import { workspaceApi } from './workspace.api';
 import { workspaceKeys } from './workspace.queries';
 
@@ -19,7 +20,10 @@ export function useWorkspaceCeilingMutation(companyId: string, workspaceId: stri
         throw error;
       }
       if (!current()) return false;
-      await queryClient.invalidateQueries({ queryKey: ['company', companyId, 'workspace', workspaceId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['company', companyId, 'workspace', workspaceId] }),
+        queryClient.invalidateQueries({ queryKey: AUTH_ME_QUERY_KEY }),
+      ]);
       return current();
     },
   });

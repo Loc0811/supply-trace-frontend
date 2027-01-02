@@ -25,6 +25,7 @@ interface FormValues {
 interface Props {
   companyId: string;
   location?: LocationView;
+  readOnly?: boolean;
   onSaved: (location: LocationView) => void;
   onClose?: () => void;
   onSaving?: (saving: boolean) => void;
@@ -43,7 +44,7 @@ function coordinate(value: string, limit: number) {
   return /^[-+]?\d{1,3}([.,]\d{1,6})?$/.test(value.trim()) && Math.abs(number) <= limit ? number : undefined;
 }
 
-export function LocationForm({ companyId, location, onSaved, onClose, onSaving }: Props) {
+export function LocationForm({ companyId, location, readOnly = false, onSaved, onClose, onSaving }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [showMap, setShowMap] = useState(!location);
   const workspaces = useWorkspaceList(companyId);
@@ -126,7 +127,7 @@ export function LocationForm({ companyId, location, onSaved, onClose, onSaving }
   });
 
   const form = <form noValidate onSubmit={submit} aria-busy={isSubmitting}>
-    <fieldset disabled={isSubmitting} className={location ? 'min-w-0' : 'grid min-w-0 gap-6 p-4 sm:p-8 md:grid-cols-[minmax(0,344fr)_minmax(0,484fr)] md:gap-9'}>
+    <fieldset disabled={isSubmitting || readOnly} className={location ? 'min-w-0' : 'grid min-w-0 gap-6 p-4 sm:p-8 md:grid-cols-[minmax(0,344fr)_minmax(0,484fr)] md:gap-9'}>
       <div className="flex min-w-0 flex-col gap-5">
         <Input label="Tên địa điểm" required autoFocus={!location} placeholder="Nhập tên kho hoặc địa điểm" error={errors.name?.message}
           {...register('name', { validate: (v) => Boolean(v.trim()) || 'Vui lòng nhập tên địa điểm.', maxLength: { value: 150, message: 'Tên tối đa 150 ký tự.' } })} />
@@ -149,21 +150,30 @@ export function LocationForm({ companyId, location, onSaved, onClose, onSaving }
           <Input label="Vĩ độ" inputMode="decimal" {...register('latitude', { onChange: device.cancel })} error={errors.latitude?.message} />
           <Input label="Kinh độ" inputMode="decimal" {...register('longitude', { onChange: device.cancel })} error={errors.longitude?.message} />
         </div>
-        <div className={`flex flex-wrap items-center justify-between gap-2 text-sm text-link ${location ? 'rounded-md bg-primary-container px-4 py-1.5' : ''}`}>
+        {!readOnly && <div className={`flex flex-wrap items-center justify-between gap-2 text-sm text-link ${location ? 'rounded-md bg-primary-container px-4 py-1.5' : ''}`}>
           {location ? <button type="button" className="flex min-h-10 items-center gap-2 font-semibold hover:underline" aria-expanded={showMap} onClick={() => { device.cancel(); setShowMap(!showMap); }}>
             <MapPin size={16} aria-hidden="true" />{showMap ? 'Ẩn bản đồ' : 'Chọn trên bản đồ'}</button>
             : <span className="text-on-surface-variant">Có thể lưu địa chỉ trước và bổ sung vị trí sau.</span>}
           {(lat || lng) && <button type="button" className="min-h-10 font-semibold hover:underline" onClick={() => selectPoint()}>Xóa tọa độ</button>}
-        </div>
+        </div>}
       </div>
-      {showMap && <div inert={isSubmitting} className={location ? 'mt-5' : ''}><Suspense fallback={<LoadingSpinner label="Đang tải bản đồ..." />}>
+      {!readOnly && showMap && <div inert={isSubmitting} className={location ? 'mt-5' : ''}><Suspense fallback={<LoadingSpinner label="Đang tải bản đồ..." />}>
         <LocationMap position={position} onChange={device.selectMapPoint} onLocate={device.locate} progress={device.progress} />
       </Suspense></div>}
     </fieldset>
-    <div className={location ? 'mt-6 flex justify-end' : 'flex flex-wrap justify-between gap-3 border-t border-outline-variant p-4 sm:px-8 sm:py-6'}>
+    {readOnly && location && <div className="mt-5 flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-primary-container px-4 py-1.5 text-sm text-link">
+        <button type="button" className="flex min-h-10 items-center gap-2 font-semibold hover:underline" aria-expanded={showMap} onClick={() => { device.cancel(); setShowMap(!showMap); }}>
+          <MapPin size={16} aria-hidden="true" />{showMap ? 'Ẩn bản đồ' : 'Xem trên bản đồ'}</button>
+      </div>
+      {showMap && <div inert><Suspense fallback={<LoadingSpinner label="Đang tải bản đồ..." />}>
+        <LocationMap position={position} onChange={device.selectMapPoint} onLocate={device.locate} progress={device.progress} />
+      </Suspense></div>}
+    </div>}
+    {!readOnly && <div className={location ? 'mt-6 flex justify-end' : 'flex flex-wrap justify-between gap-3 border-t border-outline-variant p-4 sm:px-8 sm:py-6'}>
       {!location && <Button variant="secondary" className="min-h-11 sm:w-32" disabled={isSubmitting} onClick={onClose}>Hủy</Button>}
       <Button type="submit" className={`min-h-11 ${location ? 'w-full sm:w-[260px]' : 'sm:w-56'}`} loading={isSubmitting} disabled={!!device.progress || (Boolean(location) && !isDirty)}>Lưu địa điểm</Button>
-    </div>
+    </div>}
   </form>;
 
   if (location) return form;

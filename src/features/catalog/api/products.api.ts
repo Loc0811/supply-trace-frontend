@@ -1,3 +1,5 @@
+import { cleanQuery } from '@shared/utils/listQuery';
+import type { ListQuery } from '@shared/utils/listQuery';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@core/api/client';
 import { getSessionVersion } from '@core/api/tokens';
@@ -10,8 +12,11 @@ export const productPageSize = 10;
 function products<T extends Product>(path: string, key: string[]) {
   return {
     key,
+    async page(params: ListQuery, signal: AbortSignal) {
+      return (await apiClient.get<PageResponse<T>>(path, { params: cleanQuery({ page: 0, size: productPageSize, ...params }), signal })).data;
+    },
     async list(page: number | null, signal: AbortSignal) {
-      // The BE only accepts page and size. Search and status filters need the full catalog.
+      // Complete catalogs are retained only for small form pickers.
       if (page === null) {
         const items = await readPages<T>(path, signal);
         return { items, total: items.length };
@@ -53,4 +58,8 @@ export function useSaveProduct<T extends Product>(resource: ProductResource<T>) 
       if (version === getSessionVersion()) return client.invalidateQueries({ queryKey: resource.key });
     },
   });
+}
+
+export function useProductPage<T extends Product>(resource: ProductResource<T>, params: ListQuery) {
+  return useQuery({ queryKey: [...resource.key, 'page', params], queryFn: ({ signal }) => resource.page(params, signal), retry: false });
 }

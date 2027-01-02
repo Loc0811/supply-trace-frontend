@@ -44,7 +44,13 @@ export function NavigationDrawer({ activeWorkspace, activeWorkspaceId, companyNa
   const findCompanyPath = hasCompany ? '/home/company/find' : '/onboarding/company';
   const supply = actor?.bundles.includes('SUPPLY');
   const transport = actor?.bundles.includes('TRANSPORT');
-  const logistics = Boolean(actor?.bundles.length);
+  const hasCompanyPerm = (code: string) => Boolean(actor?.companyPermissions?.includes(code));
+  const hasAnyCompanyPerm = (codes: string[]) => codes.some(hasCompanyPerm);
+  const hasWsPerm = (code: string) => Boolean(activeWorkspace?.permissions?.includes(code));
+  const hasAnyWsPerm = (codes: string[]) => codes.some(hasWsPerm);
+  const canViewTrips = hasAnyCompanyPerm(['COMPANY:supply_trip.manage', 'COMPANY:pickup_trip.manage', 'COMPANY:transport.dispatch', 'COMPANY:transport.bid', 'COMPANY:transport.drive']);
+  const canViewVehicles = Boolean(transport && hasAnyCompanyPerm(['COMPANY:vehicle.manage', 'COMPANY:transport.dispatch']));
+  const canBidMarket = Boolean(transport && hasCompanyPerm('COMPANY:transport.bid'));
   const admin = actor?.systemRoles.includes('SYSTEM_ADMIN');
   const activeGroup = pathname.startsWith('/onboarding/company') ? 'company' : pathname.startsWith('/admin') ? 'admin'
     : pathname.startsWith('/workspaces/') || pathname.startsWith('/home/workspaces') ? 'workspace'
@@ -56,14 +62,14 @@ export function NavigationDrawer({ activeWorkspace, activeWorkspaceId, companyNa
   const workspaceBase = activeWorkspaceId ? `/workspaces/${activeWorkspaceId}` : null;
 
   return <div className="flex h-full min-h-0 flex-col bg-inverse-surface font-inter text-sidebar-text">
-    <Link to={hasCompany ? '/home/dashboard' : '/onboarding/company'} onClick={onNavigate} className="flex h-20 shrink-0 items-center gap-[18px] px-6 text-[21px] font-bold leading-[25px] text-white">
+    <Link to={hasCompany ? '/home/dashboard' : admin ? '/admin/companies' : '/onboarding/company'} onClick={onNavigate} className="flex h-20 shrink-0 items-center gap-[18px] px-6 text-[21px] font-bold leading-[25px] text-white">
       <Box size={22} strokeWidth={1.8} className="shrink-0 text-primary" aria-hidden="true" />Supply Trace
     </Link>
 
     {hasCompany ? <WorkspaceSwitcher activeWorkspace={activeWorkspace} companyName={companyName} onNavigate={onNavigate} />
       : <div className="mx-4 mb-[18px] mt-[11px] min-h-[65px] shrink-0 rounded-[5px] bg-sidebar-hover px-[13px] py-2.5">
-        <p className="text-[15px] font-bold leading-[18px] text-white">Chưa có công ty</p>
-        <p className="mt-2 text-xs text-sidebar-muted">Tài khoản cá nhân</p>
+        <p className="text-[15px] font-bold leading-[18px] text-white">{admin ? 'Quản trị hệ thống' : 'Chưa có công ty'}</p>
+        <p className="mt-2 text-xs text-sidebar-muted">{admin ? 'Tài khoản quản trị' : 'Tài khoản cá nhân'}</p>
       </div>}
 
     <p className="mb-3.5 shrink-0 px-[25px] text-[11px] font-bold leading-[13px] text-sidebar-muted">ĐIỀU HƯỚNG</p>
@@ -83,36 +89,37 @@ export function NavigationDrawer({ activeWorkspace, activeWorkspaceId, companyNa
           </>}
           <MenuLink to="/home/certifications" onNavigate={onNavigate}>Chứng nhận</MenuLink>
           <MenuLink to="/home/locations" onNavigate={onNavigate}>Địa điểm</MenuLink>
-          <MenuLink to="/home/members" onNavigate={onNavigate}>Vai trò công ty</MenuLink>
-          {transport && <MenuLink to="/home/transport/vehicles" onNavigate={onNavigate}>Phương tiện</MenuLink>}
+          {hasCompanyPerm('COMPANY:role.manage') && <MenuLink to="/home/members" onNavigate={onNavigate}>Vai trò công ty</MenuLink>}
+          {hasCompanyPerm('COMPANY:audit.view') && <MenuLink to="/home/company/audit-logs" onNavigate={onNavigate}>Nhật ký công ty</MenuLink>}
+          {canViewVehicles && <MenuLink to="/home/transport/vehicles" onNavigate={onNavigate}>Phương tiện</MenuLink>}
           {supply && <MenuLink to="/home/supplier/batches" onNavigate={onNavigate}>Lô cung cấp</MenuLink>}
-          {logistics && <MenuLink to="/home/transport/trips" onNavigate={onNavigate}>Chuyến công ty</MenuLink>}
+          {canViewTrips && <MenuLink to="/home/transport/trips" onNavigate={onNavigate}>Chuyến công ty</MenuLink>}
           </>}
         </MenuGroup>
         {hasCompany ? <MenuGroup label="Không gian làm việc" icon={CalendarDays} active={activeGroup === 'workspace'} open={expanded === 'workspace'} onToggle={() => toggle('workspace')}>
           <MenuLink to="/home/workspaces" onNavigate={onNavigate}>Không gian của tôi</MenuLink>
           {workspaceBase && activeWorkspace && <>
             <MenuLink to={`${workspaceBase}/overview`} onNavigate={onNavigate}>Thông tin không gian</MenuLink>
-            <MenuLink to={`${workspaceBase}/partners`} onNavigate={onNavigate}>Đối tác và thành viên</MenuLink>
-            <MenuLink to={`${workspaceBase}/roles`} onNavigate={onNavigate}>Vai trò không gian</MenuLink>
-            <MenuLink to={`${workspaceBase}/permissions`} onNavigate={onNavigate}>Giới hạn quyền</MenuLink>
+            {hasCompanyPerm('COMPANY:workspace.join') && <MenuLink to={`${workspaceBase}/roles`} onNavigate={onNavigate}>Vai trò không gian</MenuLink>}
+            {hasWsPerm('WORKSPACE:settings.manage') && <MenuLink to={`${workspaceBase}/permissions`} onNavigate={onNavigate}>Giới hạn quyền</MenuLink>}
             <MenuLink to={`${workspaceBase}/products`} onNavigate={onNavigate}>Sản phẩm</MenuLink>
             <MenuLink to={`${workspaceBase}/product-mappings`} onNavigate={onNavigate}>Liên kết sản phẩm</MenuLink>
-            <MenuLink to={`${workspaceBase}/orders`} onNavigate={onNavigate}>Đơn cung cấp</MenuLink>
-            <MenuLink to={`${workspaceBase}/batches`} onNavigate={onNavigate}>Lô hàng</MenuLink>
-            <MenuLink to={`${workspaceBase}/trips`} onNavigate={onNavigate}>Chuyến giao hàng</MenuLink>
-            <MenuLink to={`${workspaceBase}/receiving`} onNavigate={onNavigate}>Nhập kho</MenuLink>
-            <MenuLink to={`${workspaceBase}/trace`} onNavigate={onNavigate}>Truy xuất QR</MenuLink>
+            {hasAnyWsPerm(['WORKSPACE:order.manage', 'WORKSPACE:order.respond']) && <MenuLink to={`${workspaceBase}/orders`} onNavigate={onNavigate}>Đơn cung cấp</MenuLink>}
+            {hasAnyWsPerm(['WORKSPACE:order.manage', 'WORKSPACE:delivery.view', 'WORKSPACE:receipt.confirm', 'WORKSPACE:trace.publish']) && <MenuLink to={`${workspaceBase}/batches`} onNavigate={onNavigate}>Lô hàng</MenuLink>}
+            {hasAnyWsPerm(['WORKSPACE:delivery.view', 'WORKSPACE:receipt.confirm']) && <MenuLink to={`${workspaceBase}/trips`} onNavigate={onNavigate}>Chuyến giao hàng</MenuLink>}
+            {hasAnyWsPerm(['WORKSPACE:receipt.confirm', 'WORKSPACE:inventory.view']) && <MenuLink to={`${workspaceBase}/receiving`} onNavigate={onNavigate}>Nhập kho</MenuLink>}
+            {hasWsPerm('WORKSPACE:trace.publish') && <MenuLink to={`${workspaceBase}/trace`} onNavigate={onNavigate}>Truy xuất QR</MenuLink>}
           </>}
         </MenuGroup> : <>
           <button type="button" disabled className="flex min-h-11 items-center gap-3 px-3 text-left text-sm text-sidebar-muted disabled:cursor-not-allowed"><CalendarDays size={20} aria-hidden="true" />Không gian làm việc</button>
           <button type="button" disabled className="flex min-h-11 items-center gap-3 px-3 text-left text-sm text-sidebar-muted disabled:cursor-not-allowed"><Truck size={20} aria-hidden="true" />Thị trường vận tải</button>
         </>}
-        {transport && <MenuGroup label="Thị trường vận tải" icon={Truck} active={activeGroup === 'market'} open={expanded === 'market'} onToggle={() => toggle('market')}>
+        {canBidMarket && <MenuGroup label="Thị trường vận tải" icon={Truck} active={activeGroup === 'market'} open={expanded === 'market'} onToggle={() => toggle('market')}>
           <MenuLink to="/home/transport/market" onNavigate={onNavigate}>Sàn & lời mời vận tải</MenuLink>
         </MenuGroup>}
         {admin && <MenuGroup label="Quản trị hệ thống" icon={ShieldCheck} active={activeGroup === 'admin'} open={expanded === 'admin'} onToggle={() => toggle('admin')}>
           <MenuLink to="/admin/companies" onNavigate={onNavigate}>Công ty và tài khoản</MenuLink>
+          <MenuLink to="/admin/units" onNavigate={onNavigate}>Đơn vị tính</MenuLink>
           <MenuLink to="/admin/audit-logs" onNavigate={onNavigate}>Nhật ký hệ thống</MenuLink>
           <MenuLink to="/admin/dlt" onNavigate={onNavigate}>Xử lý sự kiện lỗi</MenuLink>
         </MenuGroup>}

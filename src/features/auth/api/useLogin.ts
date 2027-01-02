@@ -8,6 +8,7 @@ import { authApi } from '@core/auth/auth.api';
 import { useAuthStore } from '@core/auth/auth.store';
 import { AUTH_ME_QUERY_KEY } from '@core/auth/useBootstrapAuth';
 import { parseApiError } from '@core/api/problem';
+import { getSessionVersion } from '@core/api/tokens';
 import { useUiStore } from '@core/ui/ui.store';
 import { loginSchema } from '../auth.schema';
 import type { LoginPayload } from '../types';
@@ -16,6 +17,8 @@ export function useLogin() {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const submitting = useRef(false);
   const wasSubmitting = useRef(false);
   const errorRef = useRef<HTMLParagraphElement>(null);
@@ -41,25 +44,36 @@ export function useLogin() {
     if (submitting.current) return;
     submitting.current = true;
     form.clearErrors('root');
+    let session = getSessionVersion();
     let credentialsAccepted = false;
     try {
       // Drop the previous account's local context before starting a new login.
       await queryClient.cancelQueries();
+      if (!mounted.current || session !== getSessionVersion()) return;
       queryClient.clear();
       useAuthStore.getState().clearSession();
+      session = getSessionVersion();
 
       const tokens = await authApi.login(values);
+      if (!mounted.current || session !== getSessionVersion()) return;
       credentialsAccepted = true;
       // Keep the new credentials local until the matching profile is available.
       // Bootstrap then reuses this cache instead of issuing a second /me request.
       const actor = await authApi.me(tokens.accessToken);
+      if (!mounted.current || session !== getSessionVersion()) return;
       queryClient.setQueryData(AUTH_ME_QUERY_KEY, actor);
       useAuthStore.getState().setActor(actor);
       useAuthStore.getState().setSession(tokens);
       form.reset();
       navigate(authDestination(actor, location.state?.from), { replace: true });
     } catch (error) {
+      if (!mounted.current || session !== getSessionVersion()) return;
       const problem = parseApiError(error);
+      if (!credentialsAccepted && problem.status === 403 && (problem.code === 'EMAIL_NOT_VERIFIED' || /email (?:has not been|is not|not) verified/i.test(problem.detail))) {
+        try { sessionStorage.setItem('verify-email:pending', values.email); } catch { /* Route state also carries the email. */ }
+        navigate('/verify-email', { replace: true, state: { email: values.email, reason: 'unverified' } });
+        return;
+      }
       if (!credentialsAccepted) {
         for (const field of ['email', 'password'] as const) {
           const message = problem.fieldErrors[field];

@@ -7,7 +7,7 @@ interface AuthLayoutProps {
   description: string;
   children: ReactNode;
   footer: ReactNode;
-  variant?: 'login' | 'register';
+  variant?: 'login' | 'register' | 'account';
 }
 
 export function AuthLayout({ title, description, children, footer, variant = 'login' }: AuthLayoutProps) {
@@ -34,7 +34,7 @@ export function AuthLayout({ title, description, children, footer, variant = 'lo
         </div>
       </aside>
       <section className="flex min-w-0 items-start justify-center px-4 py-6 md:items-center md:p-8 min-[68.8125rem]:px-[clamp(28px,5vw,96px)] min-[68.8125rem]:py-12 min-[100rem]:px-24" aria-labelledby="auth-title">
-        <div className="w-full max-w-[554px] rounded-md border border-outline-variant bg-white px-6 py-8 md:min-h-[680px] md:px-7 md:py-10 min-[68.8125rem]:min-h-[728px] min-[68.8125rem]:px-[49px] min-[68.8125rem]:py-[54px]">
+        <div className={'w-full max-w-[554px] rounded-md border border-outline-variant bg-white px-6 py-8 md:px-7 md:py-10 min-[68.8125rem]:px-[49px] min-[68.8125rem]:py-[54px] ' + (variant === 'account' ? '' : 'md:min-h-[680px] min-[68.8125rem]:min-h-[728px]')}>
           <header className="flex flex-col gap-3 md:gap-[18px]">
             <h1 id="auth-title" className="font-inter text-[28px] leading-9 font-bold tracking-[-0.5px] md:text-[32px] md:leading-[39px]">{title}</h1>
             <p className="text-base leading-5 text-on-surface-variant">{description}</p>
