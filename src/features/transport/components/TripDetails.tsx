@@ -28,16 +28,13 @@ function failed(error: unknown, retry: () => void) {
 function TripJourney({ scope, trip }: { scope: TripScope; trip: TripView }) {
   const [page, setPage] = useState(0), events = useTripEvents(scope, trip.id, page);
   useTripError(events.error);
-  return <>
-    {scope.kind === 'ops' && <DriverTripActions scope={scope} trip={trip} />}
-    <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-      <Suspense fallback={<LoadingSpinner label="Đang tải bản đồ..." />}><TripMap scope={scope} trip={trip} /></Suspense>
-      <section className="overflow-hidden rounded-md border border-outline-variant bg-white"><h2 className="p-5 text-lg font-semibold">Sự kiện chuyến</h2>
-        {events.isError ? failed(events.error, () => void events.refetch()) : events.isPending ? <LoadingSpinner label="Đang tải sự kiện..." /> : <TripTimeline events={events.data.content} />}
-        <div className="p-5"><Pagination page={page} totalPages={events.data?.totalPages ?? 0} onPageChange={setPage} /></div>
-      </section>
-    </div>
-  </>;
+  return <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+    <Suspense fallback={<LoadingSpinner label="Đang tải bản đồ..." />}><TripMap scope={scope} trip={trip} /></Suspense>
+    <section className="overflow-hidden rounded-md border border-outline-variant bg-white"><h2 className="p-5 text-lg font-semibold">Sự kiện chuyến</h2>
+      {events.isError ? failed(events.error, () => void events.refetch()) : events.isPending ? <LoadingSpinner label="Đang tải sự kiện..." /> : <TripTimeline events={events.data.content} />}
+      <div className="p-5"><Pagination page={page} totalPages={events.data?.totalPages ?? 0} onPageChange={setPage} /></div>
+    </section>
+  </div>;
 }
 
 export function TripDetails({ scope, id, onBack }: { scope: TripScope; id: string; onBack: () => void }) {
@@ -109,6 +106,7 @@ export function TripDetails({ scope, id, onBack }: { scope: TripScope; id: strin
         }
       </div>}
       <div role="tabpanel" id={uid + '-panel-3'} aria-labelledby={uid + '-tab-3'} hidden={tab !== 3} tabIndex={0}>
+        {scope.kind === 'ops' && <DriverTripActions scope={scope} trip={trip} />}
         {tab === 3 && <TripJourney scope={scope} trip={trip} />}
       </div>
     </>}

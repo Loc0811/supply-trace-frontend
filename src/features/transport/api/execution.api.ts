@@ -1,11 +1,11 @@
 import { apiClient } from '@core/api/client';
 import type { GpsSample } from '../types';
 
-export async function readDriverPosition() {
+export async function readDriverPosition(timeoutMs = 10000) {
   if (!window.isSecureContext) throw new Error('Mở trang bằng HTTPS hoặc localhost để dùng định vị.');
   if (!navigator.geolocation) throw new Error('Trình duyệt không hỗ trợ định vị.');
   try {
-    const position = await new Promise<GeolocationPosition>((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }));
+    const position = await new Promise<GeolocationPosition>((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 0 }));
     const { latitude, longitude, accuracy } = position.coords;
     if (![latitude, longitude, accuracy].every(Number.isFinite) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || accuracy < 0) throw new Error('Dữ liệu vị trí chưa hợp lệ.');
     return { latitude: Number(latitude.toFixed(6)), longitude: Number(longitude.toFixed(6)), accuracyMeters: accuracy, occurredAt: new Date(position.timestamp).toISOString() };

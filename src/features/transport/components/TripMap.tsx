@@ -14,14 +14,25 @@ import type { LocationSnapshot, TripScope, TripView } from '../types';
 const layers = [import.meta.env.VITE_OSM_TILE_URL?.trim(), import.meta.env.VITE_OSM_TILE_BACKUP_URL?.trim()].filter((v): v is string => !!v);
 const truck = divIcon({ className: 'transition-transform duration-500 ease-linear motion-reduce:transition-none', html: '<span class="grid size-9 place-items-center rounded-full border-2 border-white bg-primary text-xl shadow">🚚</span>', iconSize: [36, 36], iconAnchor: [18, 18] });
 
-function StopMarker({ position, location, sequence }: { position: LatLngTuple; location: LocationSnapshot; sequence?: number }) {
-  const label = sequence == null ? 'L' : String(sequence).padStart(2, '0'), title = sequence == null ? 'Điểm lấy hàng' : 'Điểm giao ' + label;
+const stopStatusMeta: Record<string, { label: string; badgeClass: string }> = {
+  COMPLETED: { label: 'Đã giao xong', badgeClass: 'bg-emerald-600 text-white' },
+  ARRIVED: { label: 'Đã báo đến', badgeClass: 'bg-sky-600 text-white' },
+  CANCELLED: { label: 'Đã hủy', badgeClass: 'bg-neutral-400 text-white' },
+  PENDING: { label: 'Chờ giao', badgeClass: 'bg-primary text-on-primary' },
+};
+
+function StopMarker({ position, location, sequence, status }: { position: LatLngTuple; location: LocationSnapshot; sequence?: number; status?: string }) {
+  const isPickup = sequence == null;
+  const label = isPickup ? 'L' : String(sequence).padStart(2, '0');
+  const title = isPickup ? 'Điểm lấy hàng' : 'Điểm giao ' + label;
+  const meta = !isPickup ? (stopStatusMeta[status ?? 'PENDING'] ?? stopStatusMeta.PENDING) : null;
+  const markerClass = isPickup ? 'bg-neutral-800 text-white' : meta!.badgeClass;
   const marker = useMemo(() => {
     const node = document.createElement('span'); node.textContent = label;
-    node.className = 'grid size-8 place-items-center rounded-full border-2 border-white text-sm font-bold shadow ' + (sequence == null ? 'bg-emerald-600 text-white' : 'bg-primary text-on-primary');
+    node.className = 'grid size-8 place-items-center rounded-full border-2 border-white text-sm font-bold shadow ' + markerClass;
     return divIcon({ className: '', html: node, iconSize: [32, 32], iconAnchor: [16, 16] });
-  }, [label, sequence]);
-  return <Marker position={position} icon={marker} title={title}><Popup><strong>{title} • {location.name}</strong><p>{location.address}</p></Popup></Marker>;
+  }, [label, markerClass]);
+  return <Marker position={position} icon={marker} title={title}><Popup><strong>{title} • {location.name}</strong>{meta && <p className="text-xs font-medium">{meta.label}</p>}<p>{location.address}</p></Popup></Marker>;
 }
 function Viewport({ points, roadCoordinates }: { points: LatLngTuple[]; roadCoordinates?: LatLngTuple[] }) {
   const map = useMap(), signature = JSON.stringify(points), roadSignature = JSON.stringify(roadCoordinates ?? []), initialized = useRef(false), roadFitted = useRef(false);
@@ -66,9 +77,15 @@ export default function TripMap({ scope, trip }: { scope: TripScope; trip: TripV
       <Viewport points={points} roadCoordinates={road?.coordinates} />
       {road && <Polyline positions={road.coordinates} pathOptions={{ color: '#2563eb', opacity: 0.65, weight: 4 }} />}
       {pickup && <StopMarker position={pickup} location={trip.pickupSnapshot} />}
-      {stops.map((s) => <StopMarker key={s.id} position={s.point} location={s.destinationSnapshot} sequence={s.sequenceNumber} />)}
+      {stops.map((s) => <StopMarker key={s.id} position={s.point} location={s.destinationSnapshot} sequence={s.sequenceNumber} status={s.status} />)}
       {position && <Marker position={[position.latitude, position.longitude]} icon={truck} title="Vị trí xe mới nhất"><Popup>Vị trí xe • {formatDateTime(position.occurredAt)}</Popup></Marker>}
     </MapContainer> : <p className="text-sm text-on-surface-variant">Chưa cấu hình máy chủ bản đồ.</p>}
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-on-surface-variant" aria-label="Chú giải điểm trên bản đồ">
+      <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="grid size-5 place-items-center rounded-full bg-neutral-800 text-[10px] font-bold text-white">L</span>Điểm lấy hàng</span>
+      <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-3 rounded-full bg-primary" />Chờ giao</span>
+      <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-3 rounded-full bg-sky-600" />Đã báo đến</span>
+      <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-3 rounded-full bg-emerald-600" />Đã giao xong</span>
+    </div>
     {failed && <p role="status" className="text-sm text-on-surface-variant">Chưa tải được nền bản đồ. <button className="text-link underline" onClick={() => { setFailed(false); setLayer(0); }}>Thử tải lại bản đồ</button></p>}
     <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="text-xs text-on-surface-variant hover:underline">© OpenStreetMap contributors</a>
   </section>;
